@@ -1185,3 +1185,22 @@ h1,h2,strong{font-family:var(--serif);font-weight:500}
     min-width:0;
   }
 }
+
+/* Compass V2: compact decision frame and recommendation states */
+.step2-summary-grid{align-items:start}
+.step2-summary-grid article{min-height:0;align-self:start}
+.compass-priority-list{margin:12px 0 18px;padding-left:20px;color:#56625c;line-height:1.6}
+.compass-priority-list li{margin:4px 0}
+.step5-card{min-height:0}
+.compass-report-copy{white-space:pre-wrap;overflow-wrap:anywhere}
+.compass-consent{display:flex;align-items:flex-start;gap:10px;margin:20px 0 16px;max-width:680px;font-size:14px;line-height:1.5;color:#56625c}
+.compass-consent input{flex:none;width:17px;height:17px;margin-top:3px;accent-color:#192621}
+.compass-research-status:not(:empty){margin-top:16px}
+.step5-card button{margin-top:12px}
+.step5-card button:disabled{opacity:.55;cursor:not-allowed}
+.step5-card ol{padding-left:22px;line-height:1.6;overflow-wrap:anywhere}
+.step5-card ol li{margin:6px 0}
+.compass-parent-note{margin-top:16px}
+.compass-parent-note textarea,#compassAcademicContext textarea{min-height:80px}
+#compassAcademicContext .parent-share-field{margin-top:14px}
+@media(max-width:680px){.step5-card .primary-btn{width:100%}}
