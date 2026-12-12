@@ -2871,9 +2871,7 @@ function selectedLabels(question){
 }
 
 function firstStep1Labels(key){
-  const values=state.answers && Array.isArray(state.answers[key])
-    ? state.answers[key] : [];
-  return cleanList(values);
+  return cleanList(answerLabels(key));
 }
 
 function makeSentenceList(items){
@@ -4816,7 +4814,7 @@ function resumeFromSavedCompass(){
 
 /* Compass V2: evidence and research, using the existing Step 3 and Step 5 cards. */
 function renderCompassContext(){
-  if(document.getElementById("compassAcademicContext")) return;
+  document.getElementById("compassAcademicContext")?.remove();
   const card=document.createElement("article");
   card.className="step3-course-card";
   card.id="compassAcademicContext";
@@ -4852,11 +4850,11 @@ function compassResearchEvidence(){
   const priorities=STEP2_QUESTIONS.map(q=>({question:q.text,choices:selectedLabels(q)}));
   const data=buildStep5Data();
   return {self,priorities,context:state.answers.__compassContext||{},courseConsidered:data.course,
-    colleges:data.options.map(o=>({name:o.name,criteria:o.criteria})),studentEvidenceNote:String(JSON.stringify(step2State.answers.note||"")).slice(0,600)};
+    colleges:data.options.map(o=>({name:o.name,criteria:o.criteria})),studentEvidenceNote:String(step2State.answers.note_text||"").slice(0,600)};
 }
 function compassCurrentReport(){
   const saved=step5State.research;
-  return saved && saved.fingerprint===JSON.stringify(compassResearchEvidence()) ? saved : null;
+  return saved && typeof saved.report==="string" && Array.isArray(saved.sources) && typeof saved.researchedAt==="string" && saved.fingerprint===JSON.stringify(compassResearchEvidence()) ? saved : null;
 }
 function renderCompassRecommendation(grid){
   const card=document.createElement("article");
@@ -4903,7 +4901,7 @@ function renderCompassRecommendation(grid){
   button.addEventListener("click",async()=>{
     if(!check.checked)return;
     const evidence=compassResearchEvidence(),fingerprint=JSON.stringify(evidence);
-    button.disabled=true;status.textContent="Researching your direction, courses and colleges…";
+    button.disabled=true;check.disabled=true;status.textContent="Researching your direction, courses and colleges…";
     try{
       const res=await fetch("../api/compass/recommend",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({consent:true,evidence})});
       const result=await res.json();
@@ -4922,7 +4920,7 @@ function renderCompassRecommendation(grid){
       try{const save=await fetch("../api/compass/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({answers,status:"in_progress"})});savedToAccount=save.ok;}catch(e){}
       if(state.step==="step5"){renderStep5();if(!savedToAccount){const note=document.createElement("p");note.textContent="Report saved on this device; account sync failed.";grid.prepend(note);}}
     }catch(e){status.textContent=e.message||"Research unavailable. Try again.";}
-    finally{button.disabled=!check.checked;}
+    finally{check.disabled=false;button.disabled=!check.checked;}
   });
   card.append(consent,button,status);grid.appendChild(card);
 }
