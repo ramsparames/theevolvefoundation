@@ -2,8 +2,11 @@
 const {
   json,
   parseBody,
-  normalizeEmail
+  normalizeEmail,
+  getSql
 }=require("./_lib");
+
+const {createHmac,timingSafeEqual}=require("node:crypto");
 
 function escapeHtml(value){
   return String(value||"")
@@ -46,38 +49,29 @@ module.exports=async(req,res)=>{
         body.parentEmail
       );
 
-    const studentName=
-      String(
-        body.studentName||""
-      )
-      .trim()
-      .slice(0,120);
-
-    const studentEmail=
-      normalizeEmail(
-        body.studentEmail
-      );
-
-    const course=
-      String(
-        body.course||""
-      )
-      .trim()
-      .slice(0,160);
-
-    const colleges=
-      cleanList(
-        body.colleges,
-        3
-      );
-
-    const summaryText=
-      String(
-        body.summaryText||""
-      )
-      .trim()
-      .slice(0,10000);
-
+    const match=(req.headers.cookie||"").match(/(?:^|;\s*)compass_session=([^;]+)/);
+    if(!match) return json(res,401,{ok:false,message:"Sign in before sharing your Compass report."});
+    const id=decodeURIComponent(match[1]);
+    const sql=getSql();
+    const rows=await sql`SELECT id,name,email FROM compass_sessions WHERE id=${id} LIMIT 1`;
+    if(!rows.length) return json(res,401,{ok:false,message:"Sign in before sharing your Compass report."});
+    const parentSummary=body.parentSummary;
+    const sources=body.sources;
+    const researchedAt=body.researchedAt;
+    const receipt=body.receipt;
+    if(!process.env.OPENAI_API_KEY || typeof parentSummary!=="string" || !parentSummary.trim() || parentSummary.length>10000 || !Array.isArray(sources) || !sources.length || typeof researchedAt!=="string" || typeof receipt!=="string" || !/^[a-f0-9]{64}$/.test(receipt)){
+      return json(res,409,{ok:false,message:"Prepare your Compass recommendation before sharing it."});
+    }
+    const expected=createHmac("sha256",process.env.OPENAI_API_KEY).update(JSON.stringify([id,researchedAt,parentSummary,sources])).digest("hex");
+    if(!timingSafeEqual(Buffer.from(expected,"hex"),Buffer.from(receipt,"hex"))){
+      return json(res,409,{ok:false,message:"Please prepare a fresh Compass recommendation before sharing it."});
+    }
+    const studentName=String(rows[0].name||"").slice(0,120);
+    const studentEmail=normalizeEmail(rows[0].email);
+    const course="";
+    const colleges=[];
+    const note=String(body.note||"").trim().slice(0,1000);
+    const summaryText=parentSummary+"\n\nResearch sources ("+researchedAt.slice(0,10)+"):\n"+sources.map((source,i)=>"["+(i+1)+"] "+source.title+": "+source.url).join("\n")+(note?"\n\nPersonal note:\n"+note:"");
     if(
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
         parentEmail
@@ -126,8 +120,8 @@ module.exports=async(req,res)=>{
 
     const greeting=
       studentName
-        ? `A Compass snapshot from ${escapeHtml(studentName)}`
-        : "A Compass snapshot";
+        ? `A Compass decision report from ${escapeHtml(studentName)}`
+        : "A Compass decision report";
 
     const collegeHtml=
       colleges.length
@@ -183,7 +177,7 @@ module.exports=async(req,res)=>{
             </div>
 
             <p style="margin:24px 0 0;color:#7a847f;font-size:12px;line-height:1.6">
-              This report includes the Compass recommendation when generated, the evidence and any remaining checks. It is decision guidance, not a guarantee.
+              Prepared using student evidence and AI-assisted analysis and research. This is educational guidance, not a guarantee. Verify admission details and costs with institutions.
             </p>
           </div>
 
@@ -213,7 +207,7 @@ module.exports=async(req,res)=>{
       to:[parentEmail],
       subject:
         studentName
-          ? `${studentName}'s Compass snapshot`
+          ? `${studentName}'s Compass decision report`
           : "A Compass snapshot",
       html
     };
