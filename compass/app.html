@@ -246,8 +246,8 @@
 
       <div class="step4-intro">
         <p class="eyebrow">CHECK THE FIT</p>
-        <h1>Look at each college through the same lens.</h1>
-        <p>You do not need to know everything. For each area, decide what the evidence looks like today, note why, and capture what you would want to verify.</p>
+        <h1>Share what you already know about your options.</h1>
+        <p>If you have considered colleges, share any evidence you already have. You can leave unfamiliar details unknown. Compass will research suitable pathways and important gaps.</p>
       </div>
 
       <div class="step4-lens-card">
@@ -272,7 +272,7 @@
         <button id="step4BackBtn" class="secondary-btn" type="button">← Back</button>
         <div class="question-actions-right">
           <button id="step4SaveBtn" class="secondary-btn" type="button">Save my Compass</button>
-          <button id="step4NextBtn" class="primary-btn" type="button">See what I still need to know <span>→</span></button>
+          <button id="step4NextBtn" class="primary-btn" type="button">Review my evidence <span>→</span></button>
         </div>
       </div>
     </div>
@@ -282,14 +282,14 @@
 <div class="app-container reflection-container">
       <div class="reflection-intro">
         <p class="eyebrow">04 · YOUR FIT CHECK</p>
-        <h1>Now you can see where the evidence is strong — and where it is missing.</h1>
-        <p>This is the part that turns “I like this college” into a more useful decision process: what is supported, what is uncertain and what needs verification.</p>
+        <h1>Your evidence is ready for Compass.</h1>
+        <p>Compass will consider your evidence alongside independent research, including options you have not yet considered.</p>
       </div>
       <div id="step4SummaryGrid" class="step4-summary-grid"></div>
       <div class="step4-next-note">
         <span class="card-label">WHY THIS MATTERS</span>
         <h2>Unknown does not mean bad.</h2>
-        <p>It means you have found a question worth answering. The final Compass will turn those gaps into a short list of next actions rather than pretending the information is already known.</p>
+        <p>It means you have found a question worth answering. Compass will research the gaps and flag any information that still needs verification.</p>
       </div>
       <div class="reflection-footer">
         <div><strong>Now pull it together.</strong><span>Compass will show you what the decision looks like today and what could make it clearer.</span></div>
@@ -305,11 +305,11 @@
 <div class="app-container reflection-container">
       <div class="reflection-intro">
         <p class="eyebrow">05 · MY COMPASS</p>
-        <h1>Your Compass decision report</h1>
-        <p>Compass combines your evidence with AI research to recommend a direction, explain the trade-offs and build your next steps.</p>
+        <h1 id="step5Heading">Let’s find your direction.</h1>
+        <p id="step5Intro">Compass brings together your evidence and real-world research to help you decide.</p>
       </div>
       <div id="step5StudentGrid" class="step5-student-grid"></div>
-      <div class="step5-next">
+      <div class="step5-next hidden">
         <span class="card-label">YOUR NEXT MOVE</span>
         <h2 id="step5NextTitle"></h2>
         <p id="step5NextCopy"></p>
@@ -318,7 +318,7 @@
         <button id="step5BackBtn" class="secondary-btn" type="button">← Back</button>
         <div class="reflection-actions">
           <button id="changeStep5Btn" class="secondary-btn" type="button">Review my answers</button>
-          <button id="parentSummaryBtn" class="secondary-btn" type="button">See parent summary</button>
+          <button id="parentSummaryBtn" class="secondary-btn hidden" type="button" disabled>Share with my parent</button>
         </div>
       </div>
 
@@ -326,8 +326,8 @@
         <div class="parent-summary-head">
           <div>
             <p class="eyebrow">SHARE MY COMPASS</p>
-            <h2>A snapshot my parent can actually use.</h2>
-            <p class="parent-summary-lede">Edit the note if you want, add your parent's email, and we'll send them a clean snapshot of where your thinking is today.</p>
+            <h2>A decision summary for my parent.</h2>
+            <p class="parent-summary-lede">Add your parent's email and an optional personal note to share your recommendation, supporting evidence and next steps.</p>
           </div>
           <button id="copyParentSummaryBtn" class="secondary-btn" type="button">Copy summary</button>
         </div>
@@ -339,17 +339,18 @@
           </label>
 
           <label class="parent-share-field parent-share-summary">
-            <span>My Compass snapshot <small>Editable</small></span>
-            <textarea id="parentSummaryText" rows="13" maxlength="10000"></textarea>
+            <span>My Compass recommendation</span>
+            <textarea id="parentSummaryText" rows="13" readonly></textarea>
           </label>
         </div>
 
+        <label class="parent-share-field compass-parent-note"><span>Personal note (optional)</span><textarea id="compassParentNote" rows="3" maxlength="1000" placeholder="Anything else you want your parent to know"></textarea></label>
         <div class="parent-share-actions">
           <button id="sendParentSummaryBtn" class="primary-btn" type="button">Send my Compass to my parent <span>→</span></button>
         </div>
 
         <p id="parentSummaryStatus" class="status" role="status"></p>
-        <p class="parent-summary-note">Your parent receives the recommendation if generated, its supporting evidence, research sources and next steps. This is guidance, not a guarantee.</p>
+        <p class="parent-summary-note">Your parent receives the completed recommendation, supporting evidence and next steps. Compass uses AI-assisted research; this is guidance, not a guarantee.</p>
       </section>
     </div>
   </section>
@@ -361,7 +362,7 @@
       <div class="reflection-intro">
         <p class="eyebrow">02 · YOUR DECISION FRAME</p>
         <h1>Now the question is clearer.</h1>
-        <p>This is not a recommendation. It is the frame we will use when you start looking at your actual options.</p>
+        <p>These are the criteria Compass will use to evaluate possible directions and recommend a pathway.</p>
       </div>
 
       <div class="reflection-grid step2-summary-grid">
@@ -375,14 +376,14 @@
         <article>
           <span class="card-label">WHAT MATTERS TO YOU</span>
           <h2>Things worth keeping in view</h2>
-          <p id="summaryMatters"></p>
+          <div id="summaryMatters"></div>
           <button class="summary-change-btn" type="button" data-step2-change="1">Change →</button>
         </article>
 
         <article>
           <span class="card-label">WHAT YOU WANT FROM THE EXPERIENCE</span>
           <h2>Your priorities</h2>
-          <p id="summaryWants"></p>
+          <div id="summaryWants"></div>
           <button class="summary-change-btn" type="button" data-step2-change="2">Change →</button>
         </article>
 
