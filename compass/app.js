@@ -1328,25 +1328,72 @@ function labelForStep2(key,index){
 }
 
 
+// Deterministic synthesis: interpret selected evidence without inventing new facts.
+function compassDecisionFrame(decision,matters,wants,note){
+  const decisions={
+    "Which course or degree should I choose?":["Finding the right course","You want to identify a course that fits your strengths, interests and future goals before committing."],
+    "Which college should I choose?":["Choosing the right college","You want to identify which college best supports your learning, priorities and practical circumstances."],
+    "Which course and college combination should I choose?":["Finding the right course and college","You want a course and institution that work together for your goals and circumstances."],
+    "What direction should I explore?":["Finding your career direction","You want to discover suitable career pathways before committing to a course or college."],
+    "I'm not sure yet":["Finding a starting point","You want clarity on the decision itself before narrowing down your educational options."]
+  };
+  const matterRules=[
+    ["Strong learning and teaching","quality teaching","Quality learning"],
+    ["Practical experience","real-world experience","Practical learning"],
+    ["Freedom to explore different subjects","room to explore subjects","Room to explore"],
+    ["Good people and community","a supportive community","Supportive learning"],
+    ["Opportunities outside the classroom","opportunities beyond the classroom","Broader experiences"],
+    ["A clear path into work","a clear route into work","Career readiness"],
+    ["Flexibility to change direction","flexibility to change direction","Flexible learning"],
+    ["Independence","independence","Independent learning"],
+    ["A good balance outside academics","balance beyond academics","A balanced experience"],
+    ["Being close to home","staying close to home","Learning close to home"],
+    ["Affordability","affordability","Affordable learning"]
+  ];
+  const wantRules=[
+    ["Confidence that I chose well","feel confident in your choice","Confidence in your choice"],
+    ["Room to discover what I enjoy","discover your interests","Discovering your interests"],
+    ["Skills I can actually use","develop useful skills","Useful skills"],
+    ["A strong foundation for the future","build a strong foundation for the future","A strong foundation"],
+    ["People I can learn with","learn alongside others","Learning with others"],
+    ["Different experiences and opportunities","try different experiences","New experiences"],
+    ["A chance to build something","create something of your own","Creating something"],
+    ["A chance to make a difference","make a meaningful difference","Making a difference"],
+    ["A clear route into a career","find a clear route into a career","A career direction"],
+    ["Freedom to change my mind","keep the freedom to change direction","Freedom to explore"],
+    ["A life that feels balanced","maintain a balanced life","A balanced future"]
+  ];
+  const join=items=>items.length<2?items.join(""):items.slice(0,-1).join(", ")+" and "+items[items.length-1];
+  const m=matterRules.filter(rule=>matters.includes(rule[0]));
+  const w=wantRules.filter(rule=>wants.includes(rule[0]));
+  const hasM=value=>matters.includes(value),hasW=value=>wants.includes(value);
+  let mt=m[0]?.[2]||"Still discovering what matters";
+  if(hasM("Practical experience")&&hasM("Affordability"))mt="Practical and affordable learning";
+  else if(hasM("Affordability")&&hasM("Being close to home"))mt="A practical choice close to home";
+  else if(hasM("Practical experience")&&hasM("A clear path into work"))mt="Learning that leads to a career";
+  else if(hasM("Freedom to explore different subjects")&&hasM("Flexibility to change direction"))mt="Space to explore and grow";
+  else if(hasM("Good people and community")&&hasM("A good balance outside academics"))mt="A supportive, balanced experience";
+  else if(hasM("Strong learning and teaching")&&hasM("Practical experience"))mt="Meaningful, practical learning";
+  let wt=w[0]?.[2]||"Still shaping your future";
+  if(hasW("A chance to make a difference")&&(hasW("A clear route into a career")||hasW("A strong foundation for the future")))wt="A meaningful future";
+  else if(hasW("Skills I can actually use")&&hasW("A clear route into a career"))wt="Skills for a future career";
+  else if(hasW("Room to discover what I enjoy")&&hasW("Freedom to change my mind"))wt="Freedom to discover your direction";
+  else if(hasW("A chance to build something")&&hasW("Skills I can actually use"))wt="Learning through creating";
+  const n=String(note||"").trim();
+  // Reflect only explicit themes in free text; preserve the original note for review and research.
+  let nt=n?"Your own perspective":"Still open to possibilities";
+  if(/\bbiology\b/i.test(n)&&/\b(enjoy|like|love|interest(?:ed)?)\b/i.test(n)&&!/\b(?:don.t|do not|not|never|dislike|hate)\s+(?:really\s+)?(?:enjoy|like|love|interested)\b/i.test(n))nt="An interest in biology";
+  const noteCopy=n?n:"You have not added any other considerations yet. Compass will work with the evidence you have shared.";
+  const d=decisions[decision]||decisions["I'm not sure yet"];
+  return {decisionTitle:d[0],decisionCopy:d[1],
+    mattersTitle:mt,mattersCopy:m.length?"You value "+join(m.map(rule=>rule[1]))+". Compass will use these to assess your options.":"You are still working out what matters most. Compass will keep the decision open while exploring suitable pathways.",
+    wantsTitle:wt,wantsCopy:w.length?"You want to "+join(w.map(rule=>rule[1]))+".":"You are still discovering what you want from the experience. Compass will help you explore that.",
+    noteTitle:nt,noteCopy};
+}
 function buildStep2Summary(){
-  const decision=selectedLabels(STEP2_QUESTIONS[0])[0]||"Finding my direction";
-  const matters=selectedLabels(STEP2_QUESTIONS[1]);
-  const wants=selectedLabels(STEP2_QUESTIONS[2]);
-  const note=String(step2State.answers.note_text||"").trim();
-  document.getElementById("summaryDecision").textContent=decision;
-  document.getElementById("summaryDecisionCopy").textContent="Compass will use your evidence to recommend a direction and practical next steps.";
-  function fill(id,values,fallback){
-    const node=document.getElementById(id);
-    node.replaceChildren();
-    if(!values.length){node.textContent=fallback;return;}
-    const list=document.createElement("ul");
-    list.className="compass-priority-list";
-    values.forEach(value=>{const li=document.createElement("li");li.textContent=value;list.appendChild(li);});
-    node.appendChild(list);
-  }
-  fill("summaryMatters",matters,"You are still discovering what matters most.");
-  fill("summaryWants",wants,"You are still exploring what you want from the experience.");
-  document.getElementById("summaryNote").textContent=note||"No additional context yet. You can add it if you wish.";
+  const frame=compassDecisionFrame(selectedLabels(STEP2_QUESTIONS[0])[0],selectedLabels(STEP2_QUESTIONS[1]),selectedLabels(STEP2_QUESTIONS[2]),step2State.answers.note_text);
+  const fields={summaryDecision:"decisionTitle",summaryDecisionCopy:"decisionCopy",summaryMattersTitle:"mattersTitle",summaryMatters:"mattersCopy",summaryWantsTitle:"wantsTitle",summaryWants:"wantsCopy",summaryNoteTitle:"noteTitle",summaryNote:"noteCopy"};
+  Object.entries(fields).forEach(([id,key])=>{document.getElementById(id).textContent=frame[key];});
 }
 
 /* -------------------------------------------------------
