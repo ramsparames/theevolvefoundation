@@ -164,7 +164,7 @@ module.exports=async(req,res)=>{
         <div style="max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #dfe4e0">
           <div style="padding:28px 32px;border-bottom:1px solid #dfe4e0;background:#f7f1e7">
             <div style="font-size:11px;letter-spacing:.14em;color:#66716c">THE EVOLVE FOUNDATION · COMPASS</div>
-            <h1 style="margin:12px 0 0;font-family:Georgia,serif;font-size:34px;line-height:1.15;font-weight:500;color:#17201d">My Compass</h1>
+            <h1 style="margin:12px 0 0;font-family:Georgia,serif;font-size:34px;line-height:1.15;font-weight:500;color:#17201d">My Compass · Decision Report</h1>
             <p style="margin:8px 0 0;color:#66716c;font-size:15px;line-height:1.5">${greeting}</p>
           </div>
 
@@ -173,7 +173,7 @@ module.exports=async(req,res)=>{
             ${collegeHtml}
 
             <div style="margin-top:28px;padding-top:24px;border-top:1px solid #dfe4e0">
-              <div style="font-size:11px;letter-spacing:.12em;color:#7a847f;font-weight:600">THE SNAPSHOT</div>
+              <div style="font-size:11px;letter-spacing:.12em;color:#7a847f;font-weight:600">DECISION REPORT</div>
               <div style="margin-top:12px;color:#4f5b55;font-size:15px;line-height:1.7">${summaryHtml}</div>
             </div>
 
@@ -183,7 +183,7 @@ module.exports=async(req,res)=>{
             </div>
 
             <p style="margin:24px 0 0;color:#7a847f;font-size:12px;line-height:1.6">
-              This is a snapshot of my thinking today. It is not a recommendation or a final decision.
+              This report includes the Compass recommendation when generated, the evidence and any remaining checks. It is decision guidance, not a guarantee.
             </p>
           </div>
 
