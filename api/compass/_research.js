@@ -6,6 +6,7 @@ function ensureResearchSchema(sql){
     session_id text PRIMARY KEY,
     student_name text NOT NULL DEFAULT '',
     report_limit integer NOT NULL DEFAULT 0 CHECK (report_limit BETWEEN 0 AND 2),
+    grant_kind text NOT NULL DEFAULT 'preview',
     reports jsonb NOT NULL DEFAULT '[]'::jsonb,
     job_id text,
     job_fingerprint text,
@@ -16,7 +17,7 @@ function ensureResearchSchema(sql){
     first_completed_at timestamptz,
     expires_at timestamptz,
     updated_at timestamptz NOT NULL DEFAULT now()
-  )`.catch(e=>{schemaPromise=null;throw e;});
+  )`.then(()=>sql`ALTER TABLE compass_research_ledger ADD COLUMN IF NOT EXISTS grant_kind text NOT NULL DEFAULT 'preview'`).catch(e=>{schemaPromise=null;throw e;});
   return schemaPromise;
 }
 function fingerprint(evidence){
@@ -45,15 +46,17 @@ async function ledger(sql,session){
   const student=String(legacy?.firstName||"").trim();
   const reports=legacy?[legacy]:[];
   const initialLimit=previewEnabled()?2:reports.length;
+  const grantKind=previewEnabled()?"preview":"legacy";
   const completed=legacy?new Date(legacy.researchedAt).toISOString():null;
-  await sql`INSERT INTO compass_research_ledger(session_id,student_name,report_limit,reports,first_completed_at,expires_at)
-    VALUES(${id},${student},${initialLimit},${JSON.stringify(reports)}::jsonb,${completed}::timestamptz,CASE WHEN ${completed}::timestamptz IS NULL THEN NULL ELSE ${completed}::timestamptz+interval '90 days' END)
+  await sql`INSERT INTO compass_research_ledger(session_id,student_name,report_limit,grant_kind,reports,first_completed_at,expires_at)
+    VALUES(${id},${student},${initialLimit},${grantKind},${JSON.stringify(reports)}::jsonb,${completed}::timestamptz,CASE WHEN ${completed}::timestamptz IS NULL THEN NULL ELSE ${completed}::timestamptz+interval '90 days' END)
     ON CONFLICT(session_id) DO NOTHING`;
   if(legacy)await sql`UPDATE compass_research_ledger SET reports=${JSON.stringify(reports)}::jsonb,student_name=CASE WHEN student_name='' THEN ${student} ELSE student_name END,
     first_completed_at=coalesce(first_completed_at,${completed}::timestamptz),expires_at=coalesce(expires_at,${completed}::timestamptz+interval '90 days'),
     report_limit=greatest(report_limit,1),updated_at=now()
     WHERE session_id=${id} AND jsonb_array_length(reports)=0 AND (job_status<>'running' OR lease_until<=now())
       AND (student_name='' OR lower(student_name)=lower(${student}))`;
+  if(previewEnabled())await sql`UPDATE compass_research_ledger SET report_limit=2,grant_kind='preview' WHERE session_id=${id} AND grant_kind='legacy'`;
   const rows=await sql`SELECT * FROM compass_research_ledger WHERE session_id=${id}`;
   return rows[0];
 }
@@ -61,7 +64,7 @@ function state(row){
   const reports=readJson(row.reports,[]);
   const active=row.job_status==="running"&&Date.parse(row.lease_until)>Date.now();
   const expired=Boolean(row.expires_at&&Date.parse(row.expires_at)<=Date.now());
-  return {ok:true,studentName:row.student_name,reports,remaining:expired?0:Math.max(0,row.report_limit-reports.length),reportLimit:row.report_limit,expiresAt:row.expires_at,jobStatus:active?"running":row.job_status==="running"?"interrupted":row.job_status,jobFingerprint:active?row.job_fingerprint:null,preview:previewEnabled()};
+  return {ok:true,studentName:row.student_name,reports,remaining:expired||(!previewEnabled()&&row.grant_kind!=="purchase")?0:Math.max(0,row.report_limit-reports.length),reportLimit:row.report_limit,expiresAt:row.expires_at,jobStatus:active?"running":row.job_status==="running"?"interrupted":row.job_status,jobFingerprint:active?row.job_fingerprint:null,preview:previewEnabled()};
 }
 async function claim(sql,session,studentName,evidence){
   const row=await ledger(sql,session);
@@ -79,7 +82,7 @@ async function claim(sql,session,studentName,evidence){
     attempt_window=CASE WHEN attempt_window<now()-interval '1 hour' THEN now() ELSE attempt_window END,updated_at=now()
     WHERE session_id=${id} AND (student_name='' OR lower(student_name)=lower(${studentName}))
     AND (job_status<>'running' OR lease_until<=now())
-    AND jsonb_array_length(reports)<report_limit AND (expires_at IS NULL OR expires_at>now())
+    AND jsonb_array_length(reports)<report_limit AND (expires_at IS NULL OR expires_at>now()) AND (grant_kind='purchase' OR ${previewEnabled()})
     AND (attempt_window<now()-interval '1 hour' OR attempts<6)
     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(reports) r WHERE r->>'evidenceHash'=${hash})
     RETURNING job_id`;
