@@ -156,6 +156,16 @@ function show(view){
   views[view].classList.add("active");
   window.scrollTo({top:0,behavior:"instant"});
   state.step=view;
+  if(view==="auth"){
+    const input=document.getElementById("nameInput");
+    const name=normalizeCompassName(state.answers.__studentName);
+    input.value=name;input.readOnly=Boolean(name);
+    document.getElementById("saveStudentNameField").classList.toggle("hidden",Boolean(name));
+  }
+  if(view==="reflection"){
+    const name=normalizeCompassName(state.answers.__studentName);
+    document.getElementById("reflectionTitle").textContent=name?name+", here’s what Compass is noticing about you.":"A first read of where you are.";
+  }
   if(view==="step5")history.replaceState(null,"",location.pathname+"?resume=1");
   else if(view==="welcome"||view==="question")history.replaceState(null,"",location.pathname);
 }
@@ -388,6 +398,8 @@ function renderQuestion(){
   document.getElementById("progressBar").style.width=`${((state.index+1)/QUESTIONS.length)*100}%`;
   document.getElementById("questionText").textContent=q.text;
   document.getElementById("questionHint").textContent=q.hint;
+  const name=normalizeCompassName(state.answers.__studentName);
+  document.getElementById("knowMeGreeting").textContent=state.index===0&&name?name+", let’s start with what makes you unique.":"Start with yourself";
 
   const list=document.getElementById("optionList");
   list.innerHTML="";
@@ -3378,13 +3390,18 @@ function compassPlainText(value){
         .replace(/([.!?:;,])\s*,\s*/g,"$1 ");
     }).join("").replace(/^[ \t]*#{1,6}\s+/gm,"").trim();
 }
+function replaceCompassName(text,oldName,newName){
+  const escaped=oldName.replace(/[.*+?^$()|[\]\\{}]/g,"\\function compassFirstName(saved){");
+  return text.replace(new RegExp("(^|[^\\p{L}\\p{M}])"+escaped+"(?=$|[^\\p{L}\\p{M}])","gu"),(_,prefix)=>prefix+newName);
+}
+
 function compassFirstName(saved){
-  return (String(state.answers.__studentName||state.name||saved?.firstName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
+  return (String(state.answers.__studentName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
 }
 function compassParentText(saved){
   let value=compassPlainText(saved.parentSummary);
   const name=compassFirstName(saved);
-  if(saved.firstName && saved.firstName!==name)value=value.split(saved.firstName).join(name||"your child");
+  if(saved.firstName && saved.firstName!==name)value=replaceCompassName(value,saved.firstName,name||"your child");
   if(name){
     value=value.replace(/\bthe student[’']s\b/gi,()=>name+"’s").replace(/\bthe student\b/gi,()=>name);
   }
@@ -3446,7 +3463,7 @@ function openStep5(){
   renderStep5();
   show("step5");
   requestAnimationFrame(scrollQuestionToTop);
-  if(!state.name&&!state.answers.__studentName)fetch("../api/compass/session").then(r=>r.ok?r.json():null).then(data=>{if(data?.session?.name){state.name=data.session.name;if(state.step==="step5")renderStep5();}}).catch(()=>{});
+
 }
 
 document.getElementById("step4ContinueBtn").addEventListener("click",openStep5);
@@ -3846,11 +3863,22 @@ document.getElementById("step2ContinueBtn")
    NAVIGATION
    ------------------------------------------------------- */
 
+function normalizeCompassName(value){
+  const name=String(value||"").trim().split(/\s+/)[0].normalize("NFC");
+  return /^[\p{L}\p{M}][\p{L}\p{M}'’-]{0,59}$/u.test(name)?name:"";
+}
+
 function start(){
+  const input=document.getElementById("welcomeStudentName");
+  const name=normalizeCompassName(input.value);
+  const error=document.getElementById("welcomeNameError");
+  if(!name){error.textContent="Please enter your first name.";input.focus();return;}
+  error.textContent="";
 
   if(step5State.research&&!window.confirm("Start a new Compass assessment on this device? Your current report will no longer be shown here. Save it first if you want to keep it."))return;
   state.index=0;
-  state.answers={};
+  state.answers={__studentName:name};
+  state.name=name;
 
   localStorage.removeItem(KEY);
   localStorage.removeItem(INDEX_KEY);
@@ -3881,6 +3909,7 @@ function start(){
     reviewed:false
   };
 
+  persist();
   document.getElementById("saveBtn").hidden=false;
 
   show("question");
@@ -4006,10 +4035,7 @@ document.getElementById("authForm")
     const status=
       document.getElementById("authStatus");
 
-    state.name=
-      document.getElementById("nameInput")
-        .value
-        .trim();
+    state.name=normalizeCompassName(state.answers.__studentName||document.getElementById("nameInput").value);
     if(state.name){state.answers.__studentName=state.name;persist();}
 
     state.email=
@@ -4359,7 +4385,7 @@ function compassCurrentReport(){
 function compassReportBody(value,saved){
   let text=compassPlainText(value);
   const old=saved?.firstName,name=compassFirstName(saved);
-  if(old&&old!==name)text=text.split(old).join(name||"you");
+  if(old&&old!==name)text=replaceCompassName(text,old,name||"you");
   return text;
 }
 async function saveCompassReport(){
@@ -4462,6 +4488,9 @@ function init(){
   );
 
   const saved=compassCurrentReport();
+  const input=document.getElementById("welcomeStudentName");
+  input.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();start();}});
+  input.addEventListener("input",()=>{document.getElementById("welcomeNameError").textContent="";});
   const viewButton=document.getElementById("viewSavedCompassBtn");
   if(viewButton){viewButton.classList.toggle("hidden",!(saved&&step5State.reportSaved));viewButton.addEventListener("click",()=>openStep5());}
   const reload=performance.getEntriesByType("navigation")[0]?.type==="reload";
