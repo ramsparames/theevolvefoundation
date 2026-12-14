@@ -37,7 +37,7 @@ function validLegacy(sessionId,legacy){
   let evidence;try{evidence=JSON.parse(legacy.fingerprint)}catch{return null}
   return {...legacy,reportId:randomUUID(),evidenceHash:fingerprint(evidence),legacy:true};
 }
-function previewEnabled(){return process.env.VERCEL_ENV==="preview"||process.env.COMPASS_PREVIEW_MODE==="true"||!process.env.VERCEL_ENV;}
+function previewEnabled(){return process.env.VERCEL_ENV!=="production"&&(process.env.VERCEL_ENV==="preview"||process.env.VERCEL_ENV==="development"||process.env.COMPASS_PREVIEW_MODE==="true");}
 async function ledger(sql,session){
   await ensureResearchSchema(sql);
   const id=String(session.id),data=readJson(session.data,{});
@@ -49,6 +49,11 @@ async function ledger(sql,session){
   await sql`INSERT INTO compass_research_ledger(session_id,student_name,report_limit,reports,first_completed_at,expires_at)
     VALUES(${id},${student},${initialLimit},${JSON.stringify(reports)}::jsonb,${completed}::timestamptz,CASE WHEN ${completed}::timestamptz IS NULL THEN NULL ELSE ${completed}::timestamptz+interval '90 days' END)
     ON CONFLICT(session_id) DO NOTHING`;
+  if(legacy)await sql`UPDATE compass_research_ledger SET reports=${JSON.stringify(reports)}::jsonb,student_name=CASE WHEN student_name='' THEN ${student} ELSE student_name END,
+    first_completed_at=coalesce(first_completed_at,${completed}::timestamptz),expires_at=coalesce(expires_at,${completed}::timestamptz+interval '90 days'),
+    report_limit=greatest(report_limit,1),updated_at=now()
+    WHERE session_id=${id} AND jsonb_array_length(reports)=0 AND (job_status<>'running' OR lease_until<=now())
+      AND (student_name='' OR lower(student_name)=lower(${student}))`;
   const rows=await sql`SELECT * FROM compass_research_ledger WHERE session_id=${id}`;
   return rows[0];
 }
