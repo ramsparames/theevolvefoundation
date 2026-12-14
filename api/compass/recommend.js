@@ -69,7 +69,7 @@ async function runResearch(sql,job,id,firstName,evidence,draft){
 
 module.exports=async(req,res)=>{
   if(!["GET","POST"].includes(req.method)) return json(res,405,{ok:false,message:"Method not allowed."});
-  let sql,job;
+  let sql,job,stage="session";
   try{
     const match=(req.headers.cookie||"").match(/(?:^|;\s*)compass_session=([^;]+)/);
     if(!match) return json(res,401,{ok:false,message:"Sign in before requesting Compass research."});
@@ -82,6 +82,7 @@ module.exports=async(req,res)=>{
       const draftStudentName=reportName(data.__studentName);
       return json(res,200,{...state(await ledger(sql,rows[0])),draftStudentName,hasDraft:Boolean(draftStudentName)});
     }
+    stage="validate";
     const body=await parseBody(req);
     const firstName=reportName(body.studentName);
     if(!firstName)return json(res,400,{ok:false,message:"The student’s first name is required."});
@@ -90,12 +91,16 @@ module.exports=async(req,res)=>{
     if(evidence.length>16000) return json(res,400,{ok:false,message:"Please shorten your evidence."});
     if(!process.env.OPENAI_API_KEY){console.error("Compass configuration: OPENAI_API_KEY is missing");return json(res,503,{ok:false,code:"COMPASS_UNAVAILABLE",message:"Compass is temporarily unavailable. Your answers are safe. Please try again later."});}
     if(!body.answers||typeof body.answers!=="object"||Array.isArray(body.answers)||JSON.stringify(body.answers).length>200000)return json(res,400,{ok:false,message:"Save your assessment before starting research."});
+    stage="claim";
     job=await claim(sql,rows[0],firstName,body.evidence);
     if(!job.jobId)return json(res,job.status,job.body);
     const draft={...body.answers,__studentName:firstName,__step5:{reviewed:true,reportSaved:false,pendingJobId:job.jobId}};
+    stage="save-draft";
     await sql`UPDATE compass_sessions SET data=${JSON.stringify(draft)}::jsonb,status='in_progress',updated_at=NOW() WHERE id=${id}`;
     if(process.env.VERCEL==="1"){
+      stage="background-import";
       const {waitUntil}=require("@vercel/functions");
+      stage="background-schedule";
       waitUntil(runResearch(sql,job,id,firstName,evidence,draft));
       return json(res,202,{ok:false,code:"RESEARCH_RUNNING",message:"Compass is preparing your recommendation. You may return to check your report."});
     }
@@ -103,7 +108,7 @@ module.exports=async(req,res)=>{
     return json(res,outcome.status,outcome.body);
   }catch(error){
     if(sql&&job?.jobId)try{await fail(sql,job);}catch(e){console.error("Compass lease cleanup failed",e.name);}
-    console.error("Compass research failed",error.name);
+    console.error("Compass research initiation failed",{stage,name:error.name,code:typeof error.code==="string"&&/^[A-Z0-9_]{1,40}$/.test(error.code)?error.code:undefined,detail:stage.startsWith("background")?String(error.message||"").slice(0,300):undefined});
     if(error.name==="TimeoutError"||error.name==="AbortError")return json(res,504,{ok:false,code:"RESEARCH_TIMEOUT",message:"Compass research took longer than expected. Your answers are unchanged. Please select Discover my direction to try again."});
     return json(res,500,{ok:false,message:"Unable to complete research right now. Your answers are unchanged. Please try again."});
   }
