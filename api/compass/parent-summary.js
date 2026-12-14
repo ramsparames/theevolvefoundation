@@ -75,7 +75,7 @@ module.exports=async(req,res)=>{
     if(!timingSafeEqual(Buffer.from(expected,"hex"),Buffer.from(receipt,"hex"))){
       return json(res,409,{ok:false,message:"Please prepare a fresh Compass recommendation before sharing it."});
     }
-    const studentName=(String(body.reportStudentName||rows[0].name||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
+    const studentName=(String(body.reportStudentName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
     const studentEmail=normalizeEmail(rows[0].email);
     const course="";
     const colleges=[];
@@ -83,7 +83,7 @@ module.exports=async(req,res)=>{
     const firstName=(studentName.trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
     let personalSummary=plainReport(parentSummary);
     const originalName=(String(body.originalReportName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
-    if(originalName&&originalName!==firstName)personalSummary=personalSummary.split(originalName).join(firstName);
+    if(originalName&&originalName!==firstName){const escaped=originalName.replace(/[.*+?^$()|[\]\\{}]/g,"\\if(originalName&&originalName!==firstName)personalSummary=personalSummary.split(originalName).join(firstName);");personalSummary=personalSummary.replace(new RegExp("(^|[^\\p{L}\\p{M}])"+escaped+"(?=$|[^\\p{L}\\p{M}])","gu"),(_,prefix)=>prefix+(firstName||"your child"));}
     if(firstName) personalSummary=personalSummary.replace(/\bthe student[’']s\b/gi,()=>firstName+"’s").replace(/\bthe student\b/gi,()=>firstName);
     const summaryText=personalSummary+"\n\nResearch sources ("+researchedAt.slice(0,10)+"):\n"+sources.map((source,i)=>"["+(i+1)+"] "+plainReport(source.title)+": "+source.url).join("\n")+(note?"\n\nPersonal note:\n"+plainReport(note):"");
     if(
