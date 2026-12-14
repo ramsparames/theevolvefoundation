@@ -1257,3 +1257,12 @@ h1,h2,strong{font-family:var(--serif);font-weight:500}
  .compass-report-nav.menu-open .compass-nav-links{display:flex}
 }
 @media(max-width:680px){.compass-report-layout .parent-summary-panel{padding:18px}.compass-revisit-option button{width:100%}}
+
+/* Compass entry and account creation */
+.compass-entry-new,.compass-entry-returning,.compass-local-resume{margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}
+.compass-entry-new h2,.compass-entry-returning h2,.compass-local-resume h2{font-size:23px;margin:0 0 8px;line-height:1.2}
+.compass-entry-returning p,.compass-local-resume p{color:#56625c;margin:0 0 14px;line-height:1.55}
+.compass-local-resume{background:#e3ede5;border:1px solid var(--line);padding:20px}
+.compass-local-resume[hidden],.compass-auth-benefits[hidden]{display:none!important}
+.compass-auth-benefits{padding-left:20px;margin:18px 0;color:#56625c;line-height:1.7}
+#authBackBtn{margin-top:18px}
