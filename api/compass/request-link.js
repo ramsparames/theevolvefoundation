@@ -30,6 +30,7 @@ module.exports=async(req,res)=>{
     if(!accounts.length){
       const legacy=await sql`SELECT id FROM compass_sessions WHERE lower(email)=${email}
         ORDER BY (id::text=${current}) DESC,updated_at DESC LIMIT 1`;
+      if(!legacy.length&&body.recoverOnly===true)return json(res,200,{ok:true});
       let candidate=legacy.length?String(legacy[0].id):crypto.randomUUID();
       if(!legacy.length){
         await sql`INSERT INTO compass_sessions(id,email,name,data,status,magic_token_hash,magic_expires_at,created_at,updated_at)
