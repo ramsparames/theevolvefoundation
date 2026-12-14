@@ -44,6 +44,8 @@ const link=document.getElementById("continue");
 
     delete restored.__compass_index;
 
+    ["evolveCompassSlice1","evolveCompassSlice1Index","evolveCompassView","evolveCompassPaid","evolveCompassStep2","evolveCompassStep3","evolveCompassStep4","evolveCompassStep5"].forEach(key=>localStorage.removeItem(key));
+
     localStorage.setItem(
       "evolveCompassSlice1",
       JSON.stringify(restored)
