@@ -28,9 +28,10 @@
       <div>
         <p class="eyebrow">BEFORE COLLEGE · COMPASS</p>
         <h1>Choosing what comes next isn't easy.</h1>
-        <p class="lede">You don't need to know exactly what you want to do. You just need a better way to think through the choices in front of you.</p>
-        <p class="lede small">Compass will not tell you which course or college to choose. It helps you understand yourself, define what matters and make a better-informed choice.</p>
+        <p class="lede">You don't need to know exactly what you want to do. Compass helps you discover a suitable direction and build a plan to get there.</p>
+        <p class="lede small">Compass combines your strengths, interests and experiences with research to recommend suitable career pathways, courses and colleges, and help you take your next steps.</p>
         <button id="viewSavedCompassBtn" type="button" class="secondary-btn hidden">View my Compass report</button>
+        <div class="compass-welcome-name"><label for="welcomeStudentName">Student’s first name</label><input id="welcomeStudentName" type="text" autocomplete="given-name" maxlength="60" placeholder="Enter first name" aria-describedby="welcomeNameHint welcomeNameError" required><p id="welcomeNameHint" class="microcopy">We’ll use this to personalise your Compass experience.</p><p id="welcomeNameError" class="form-error" role="alert"></p></div>
         <button id="startBtn" class="primary-btn">Start Compass <span>→</span></button>
         <p class="microcopy">Start with the free five-question Know Me section.</p>
       </div>
@@ -38,9 +39,9 @@
         <p class="eyebrow">HOW IT WORKS</p>
         <div class="journey-step"><span>01</span><div><strong>Know Me</strong><small>Start with yourself.</small></div></div>
         <div class="journey-step"><span>02</span><div><strong>What Am I Looking For?</strong><small>Define the college experience you want.</small></div></div>
-        <div class="journey-step"><span>03</span><div><strong>Explore My Options</strong><small>Bring your real choices.</small></div></div>
+        <div class="journey-step"><span>03</span><div><strong>Explore My Options</strong><small>Share any choices you have in mind.</small></div></div>
         <div class="journey-step"><span>04</span><div><strong>Check the Fit</strong><small>See what you know and what you still need to find out.</small></div></div>
-        <div class="journey-step"><span>05</span><div><strong>My Compass</strong><small>Pull it together and decide what to do next.</small></div></div>
+        <div class="journey-step"><span>05</span><div><strong>My Compass</strong><small>Receive your recommendation and action plan.</small></div></div>
       </div>
     </div>
   </section>
@@ -51,7 +52,7 @@
       <div class="progress-track"><span id="progressBar"></span></div>
       <div class="question-shell">
         <div>
-          <p class="eyebrow">START WITH YOURSELF</p>
+          <p id="knowMeGreeting" class="eyebrow">START WITH YOURSELF</p>
           <h2 id="questionText"></h2>
           <p id="questionHint" class="question-hint"></p>
         </div>
@@ -103,8 +104,8 @@
         <h1>Want to continue later?</h1>
         <p>Enter your email and we'll send you a secure link to continue your Compass. No password to remember.</p>
         <form id="authForm">
-          <label for="nameInput">Student’s name <span>(optional)</span></label>
-          <input id="nameInput" name="name" autocomplete="name" maxlength="120">
+          <div id="saveStudentNameField"><label for="nameInput">Student’s first name <span>(optional)</span></label>
+          <input id="nameInput" name="name" autocomplete="given-name" maxlength="60"></div>
           <label for="emailInput">Email</label>
           <input id="emailInput" name="email" type="email" autocomplete="email" required>
           <button class="primary-btn" type="submit">Send me my Compass link <span>→</span></button>
