@@ -48,7 +48,7 @@ module.exports=async(req,res)=>{
         input:"Student evidence and context (JSON): "+evidence
       })
     });
-    if(!response.ok){console.error("Compass research provider status",response.status);return json(res,502,{ok:false,message:"Compass could not prepare your report right now. Please try again."});}
+    if(!response.ok){await fail(sql,job);console.error("Compass research provider status",response.status);return json(res,502,{ok:false,message:"Compass could not prepare your report right now. Please try again."});}
     const result=await response.json();
     const parts=(result.output||[]).filter(x=>x.type==="message").flatMap(x=>x.content||[]).filter(x=>x.type==="output_text");
     const sources=[...new Map(parts.flatMap(x=>x.annotations||[]).filter(x=>x.type==="url_citation" && /^https?:\/\//i.test(x.url||"")).map(x=>[x.url,{url:x.url,title:x.title||x.url}])).values()];
@@ -70,22 +70,21 @@ module.exports=async(req,res)=>{
     }
     for(const key of HEADINGS) sections[key]=plainReport(sections[key]).replace(/\bCOMPASS_FIRST_NAME\b/g,firstName||(key==="PARENT SUMMARY"?"your child":"you"));
     if(!firstName) sections["RECOMMENDED DIRECTION"]=sections["RECOMMENDED DIRECTION"].replace(/^you,\s*/im,"");
-    if(result.status!=="completed" || !sources.length || HEADINGS.some(key=>!sections[key])) return json(res,502,{ok:false,message:"Compass could not finish a complete, sourced report. Your answers are safe. Please try again."});
+    if(result.status!=="completed" || !sources.length || HEADINGS.some(key=>!sections[key])){await fail(sql,job);return json(res,502,{ok:false,message:"Compass could not finish a complete, sourced report. Your answers are safe. Please try again."});}
     const researchedAt=new Date().toISOString();
     const parentSummary=sections["PARENT SUMMARY"];
     const collegeRecommendation=sections["COURSES AND COLLEGES"];
     const receipt=createHmac("sha256",process.env.OPENAI_API_KEY).update(JSON.stringify([id,researchedAt,parentSummary,sources,collegeRecommendation])).digest("hex");
-    const record=await complete(sql,job,{fingerprint:evidence,report:HEADINGS.map(key=>"## "+key+"\n"+sections[key]).join("\n\n"),sections,parentSummary,sources,researchedAt,receipt,firstName,languageVersion:2,receiptVersion:2});
+    const record=await complete(sql,job,{assessment:{...draft,__step5:{reviewed:false}},fingerprint:evidence,report:HEADINGS.map(key=>"## "+key+"\n"+sections[key]).join("\n\n"),sections,parentSummary,sources,researchedAt,receipt,firstName,languageVersion:2,receiptVersion:2});
     try{
       await sql`UPDATE compass_sessions SET data=jsonb_set(data,'{__step5}',${JSON.stringify({reviewed:true,reportSaved:true,research:record})}::jsonb),updated_at=NOW()
         WHERE id=${id} AND data->'__step5'->>'pendingJobId'=${job.jobId}`;
     }catch(e){console.error("Compass draft sync failed",e.name);}
     return json(res,200,{ok:true,...record});
   }catch(error){
+    if(sql&&job?.jobId)try{await fail(sql,job);}catch(e){console.error("Compass lease cleanup failed",e.name);}
     console.error("Compass research failed",error.name);
     if(error.name==="TimeoutError"||error.name==="AbortError")return json(res,504,{ok:false,code:"RESEARCH_TIMEOUT",message:"Compass research took longer than expected. Your answers are unchanged. Please select Discover my direction to try again."});
     return json(res,500,{ok:false,message:"Unable to complete research right now. Your answers are unchanged. Please try again."});
-  }finally{
-    if(sql&&job?.jobId)try{await fail(sql,job);}catch(e){console.error("Compass lease cleanup failed",e.name);}
   }
 };
