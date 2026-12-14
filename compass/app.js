@@ -164,6 +164,12 @@ function show(view){
     const input=document.getElementById("nameInput");
     const name=normalizeCompassName(state.answers.__studentName);
     input.value=state.recoverOnly?"":name;input.readOnly=Boolean(name)&&!state.recoverOnly;
+    const register=state.authPurpose==="register"&&!state.recoverOnly;
+    document.getElementById("authHeading").textContent=state.recoverOnly?"Sign in to My Compass":register?(name?name+", let’s build on what we’ve discovered.":"Create your Compass account"):"Save your Compass progress";
+    document.getElementById("authIntro").textContent=state.recoverOnly?"Enter the email you registered with to access your saved assessment and reports.":register?"Create your personal Compass account to continue. We’ll verify your email before unlocking the full experience.":"Enter your email and we’ll send you a secure link to continue later.";
+    document.getElementById("authBenefits").hidden=!register;
+    document.getElementById("authSubmit").textContent=register?"Continue securely →":state.recoverOnly?"Send my sign-in link →":"Send my Compass link →";
+    document.getElementById("authStatus").textContent="";
     document.getElementById("saveStudentNameField").classList.toggle("hidden",Boolean(name)||Boolean(state.recoverOnly));
   }
   if(view==="reflection"){
@@ -3388,7 +3394,22 @@ document.getElementById("sendParentSummaryBtn").addEventListener(
 );
 
 
-function openPaidCompass(){
+async function compassVerifiedAccount(){
+  const res=await fetch("../api/compass/session",{cache:"no-store"});
+  if(res.status===401||res.status===404)return false;
+  if(!res.ok)throw Error("Could not check your Compass account. Please try again.");
+  const payload=await res.json();const account=payload.session;
+  const name=normalizeCompassName(account?.data?.__studentName||account?.name);
+  if(!payload.ok||!name||name.toLowerCase()!==compassFirstName().toLowerCase())return false;
+  compassAccountStudent=name;state.email=account.email||"";return true;
+}
+async function continueAfterReflection(){
+  const button=document.getElementById("continueBtn");button.disabled=true;
+  try{if(await compassVerifiedAccount()){if(localStorage.getItem(PAYMENT_KEY)==="true"){step2State=step2SavedState();show("step2");renderStep2();}else show("payment");}else{state.recoverOnly=false;state.authPurpose="register";state.saveReturnView="payment";show("auth");}}catch(e){window.alert(e.message);}finally{button.disabled=false;}
+}
+async function openPaidCompass(){
+  const button=document.getElementById("paymentBtn");button.disabled=true;
+  try{if(!await compassVerifiedAccount()){state.recoverOnly=false;state.authPurpose="register";state.saveReturnView="payment";show("auth");return;}}catch(e){window.alert(e.message);return;}finally{button.disabled=false;}
 
   if(PAYMENT_TEST_MODE){
 
@@ -3434,28 +3455,7 @@ document.getElementById("changeStep1Btn")
   );
 
 
-document.getElementById("continueBtn")
-  .addEventListener(
-    "click",
-    ()=>{
-
-      if(localStorage.getItem(PAYMENT_KEY)==="true"){
-
-        step2State=step2SavedState();
-
-        show("step2");
-        renderStep2();
-
-      }
-      else{
-
-        show("payment");
-
-      }
-
-    }
-  );
-
+document.getElementById("continueBtn").addEventListener("click",continueAfterReflection);
 
 document.getElementById("step2BackBtn")
   .addEventListener(
@@ -3612,8 +3612,8 @@ function start(){
   if(!name){error.textContent="Please enter your first name.";input.focus();return;}
   error.textContent="";
 
-  if(step5State.research&&!window.confirm("Start a new assessment on this device? Saved account reports remain available. Use My Compass reports to begin your included reassessment."))return;
-  compassArchiveSelection=null;state.recoverOnly=false;
+  if((step5State.research||state.answers.__studentName)&&!window.confirm("Start a new assessment on this device? Saved account reports remain available. Use My Compass reports to begin your included reassessment."))return;
+  compassArchiveSelection=null;state.recoverOnly=false;state.authPurpose="";
   state.index=0;
   state.answers={__studentName:name};
   state.name=name;
@@ -3756,6 +3756,7 @@ document.getElementById("saveBtn")
 
     persist();
 
+    state.recoverOnly=false;state.authPurpose="save";
     state.saveReturnView = state.step || "welcome";
 
     show("auth");
@@ -3823,7 +3824,7 @@ document.getElementById("authForm")
         .textContent=
           `Check ${state.email} for your secure link. Open it to sign in and continue your saved Compass.`;
       state.recoverOnly=false;
-
+      state.authPurpose="";
       show("continue");
 
     }
@@ -4353,7 +4354,11 @@ function init(){
   const viewButton=document.getElementById("viewSavedCompassBtn");
   if(viewButton){viewButton.classList.toggle("hidden",!(saved&&step5State.reportSaved&&!saved.reportId));viewButton.addEventListener("click",()=>openStep5());}
   compassHistoryPanel(document.querySelector("#welcomeView .intro-grid>div"),{welcome:true});
-  const signIn=document.createElement("button");signIn.type="button";signIn.className="secondary-btn";signIn.textContent="Sign in to my saved Compass";signIn.addEventListener("click",()=>{state.recoverOnly=true;state.saveReturnView="welcome";show("auth");});document.getElementById("startBtn").after(signIn);
+  const signIn=document.getElementById("compassSignInBtn");signIn.addEventListener("click",()=>{state.recoverOnly=true;state.authPurpose="signin";state.saveReturnView="welcome";show("auth");});
+  const localResume=document.getElementById("compassLocalResume");const hasDraft=Boolean(state.answers.__studentName)&&!saved;
+  localResume.hidden=!hasDraft;
+  if(hasDraft){document.getElementById("compassLocalResumeCopy").textContent="Continue "+state.answers.__studentName+"’s assessment on this browser. No email is needed for the free reflection.";document.getElementById("compassLocalResumeBtn").addEventListener("click",()=>resumeFromSavedCompass());}
+  document.getElementById("authBackBtn").addEventListener("click",()=>{const view=state.authPurpose==="register"?"reflection":state.saveReturnView||"welcome";state.recoverOnly=false;state.authPurpose="";if(view==="reflection")buildReflection();show(view);});
   const reload=performance.getEntriesByType("navigation")[0]?.type==="reload";
   if(params.get("resume")==="1"||(reload&&state.answers.__studentName)){
     resumeFromSavedCompass();
