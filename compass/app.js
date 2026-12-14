@@ -3395,6 +3395,7 @@ document.getElementById("sendParentSummaryBtn").addEventListener(
 
 
 async function compassVerifiedAccount(){
+  if(state.answers.__needsRegistration===true)return false;
   const res=await fetch("../api/compass/session",{cache:"no-store"});
   if(res.status===401||res.status===404)return false;
   if(!res.ok)throw Error("Could not check your Compass account. Please try again.");
@@ -3615,7 +3616,8 @@ function start(){
   if((step5State.research||state.answers.__studentName)&&!window.confirm("Start a new assessment on this device? The unfinished answers on this device will be replaced. Any reports already saved to your account remain available."))return;
   compassArchiveSelection=null;state.recoverOnly=false;state.authPurpose="";
   state.index=0;
-  state.answers={__studentName:name};
+  state.answers={__studentName:name,__needsRegistration:true};
+  compassAccountStudent="";compassAccountRunning=false;clearTimeout(compassAutoSaveTimer);
   state.name=name;
 
   localStorage.removeItem(KEY);
@@ -3803,6 +3805,7 @@ document.getElementById("authForm")
               name:state.name,
               answers:state.recoverOnly?{}:{...compassDraftSnapshot(),__compass_view:state.saveReturnView||"question"},
               recoverOnly:Boolean(state.recoverOnly),
+              register:state.authPurpose==="register",
               index:state.index
             })
           }
@@ -3995,6 +3998,9 @@ function resumeFromSavedCompass(){
   }
 
   persist();
+  if(state.answers.__needsRegistration===true&&preferredView&&preferredView!=="question"&&preferredView!=="reflection"){
+    state.recoverOnly=false;state.authPurpose="register";state.saveReturnView="payment";show("auth");return;
+  }
   if(preferredView==="question"){show("question");renderQuestion();document.getElementById("saveBtn").hidden=false;return;}
   if(preferredView==="reflection"){buildReflection();show("reflection");return;}
   if(preferredView==="payment"){show("payment");return;}
@@ -4132,11 +4138,13 @@ function compassDraftSnapshot(){
   return {...state.answers,__compass_index:state.index,__compass_view:state.step,__step2:step2State,__step3:step3State,__step4:step4State,__step5:step5,__paid:localStorage.getItem(PAYMENT_KEY)==="true"};
 }
 function queueCompassAutosave(){
+  if(state.answers.__needsRegistration===true)return;
   if(!compassAccountStudent||compassRestoring||compassResearchBusy||compassAccountRunning||compassArchiveSelection||!["question","reflection","payment","step2","step2Summary","step3","step3Summary","step4","step4Summary","step5"].includes(state.step)||compassAccountStudent.toLowerCase()!==compassFirstName().toLowerCase())return;
   clearTimeout(compassAutoSaveTimer);
   compassAutoSaveTimer=setTimeout(saveCompassDraft,800);
 }
 async function saveCompassDraft(){
+  if(state.answers.__needsRegistration===true)return;
   if(compassAutoSaveBusy){compassAutoSavePending=true;return;}
   if(!compassAccountStudent||compassRestoring||compassResearchBusy||compassAccountRunning||compassArchiveSelection||!["question","reflection","payment","step2","step2Summary","step3","step3Summary","step4","step4Summary","step5"].includes(state.step)||compassAccountStudent.toLowerCase()!==compassFirstName().toLowerCase())return;
   compassAutoSaveBusy=true;
@@ -4314,6 +4322,7 @@ function renderCompassRecommendation(grid){
   button.disabled=true;check.addEventListener("change",()=>{button.disabled=!check.checked||button.dataset.blocked==="true"||compassResearchBusy;});
   button.addEventListener("click",async()=>{
     if(!check.checked||compassResearchBusy||button.dataset.blocked==="true")return;
+    if(state.answers.__needsRegistration===true){state.recoverOnly=false;state.authPurpose="register";state.saveReturnView="payment";show("auth");return;}
     const evidence=compassResearchEvidence(),fingerprint=JSON.stringify(evidence);
     compassResearchBusy=true;
     button.disabled=true;check.disabled=true;button.textContent="Preparing your report…";
