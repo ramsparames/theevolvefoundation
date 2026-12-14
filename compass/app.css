@@ -1273,3 +1273,8 @@ h1,h2,strong{font-family:var(--serif);font-weight:500}
 #compassWelcomeAccount .compass-welcome-account p{font-size:14px;line-height:1.55;margin:0 0 12px;color:#46534d}
 #compassWelcomeAccount .compass-welcome-account button{margin:0}
 #compassWelcomeAccount [hidden]{display:none!important}
+
+/* One student entry at a time */
+.compass-entry-new[hidden],.compass-entry-returning[hidden]{display:none!important}
+#compassWelcomeAccount .compass-welcome-account button+button{margin:0 0 0 10px}
+@media(max-width:480px){#compassWelcomeAccount .compass-welcome-account button+button{margin:10px 0 0}}
