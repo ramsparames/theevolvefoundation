@@ -3369,7 +3369,12 @@ function addStep5Card(
 
 function compassPlainText(value){
   return String(value||"").replace(/https?:\/\/[^\s]+|[^ \n]+/g,word=>/^https?:\/\//i.test(word)?word:word.replace(/\*{1,3}|_{2,3}|`/g,""))
-    .replace(/[\u2013\u2014\u2015]/g,"; ").replace(/[ \t]+;/g,";").replace(/;[ \t]+/g,"; ").replace(/^[ \t]*#{1,6}\s+/gm,"").trim();
+    .split(/(https?:\/\/[^\s]+)/gi).map(segment=>{
+      if(/^https?:\/\/\S+$/i.test(segment))return segment;
+      return segment.replace(/(\d)\s*[\u2013\u2014\u2015]\s*(?=\d)/g,"$1 to ")
+        .replace(/[ \t]*[\u2013\u2014\u2015][ \t]*/g,", ")
+        .replace(/([.!?:;,])\s*,\s*/g,"$1 ");
+    }).join("").replace(/^[ \t]*#{1,6}\s+/gm,"").trim();
 }
 function compassFirstName(saved){
   return (String(saved?.firstName||state.name||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
