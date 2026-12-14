@@ -248,8 +248,8 @@
 
       <div class="step4-intro">
         <p class="eyebrow">CHECK THE FIT</p>
-        <h1>Share what you already know about your options.</h1>
-        <p>If you have considered colleges, share any evidence you already have. You can leave unfamiliar details unknown. Compass will research suitable pathways and important gaps.</p>
+        <h1 id="fitHeading">Share what you know about your colleges.</h1>
+        <p>This step is optional. Share anything you already know, or skip straight to your recommendation. Compass will research the colleges for you.</p>
       </div>
 
       <div class="step4-lens-card">
@@ -267,6 +267,7 @@
         <span class="step4-howto-step"><strong>3</strong> Capture what to verify</span>
       </div>
 
+      <button id="skipFitBtn" type="button" class="primary-btn">Skip to my recommendation →</button>
       <div id="step4Options" class="step4-options"></div>
       <p id="step4Error" class="form-error" role="alert"></p>
 
@@ -274,7 +275,7 @@
         <button id="step4BackBtn" class="secondary-btn" type="button">← Back</button>
         <div class="question-actions-right">
           <button id="step4SaveBtn" class="secondary-btn" type="button">Save my Compass</button>
-          <button id="step4NextBtn" class="primary-btn" type="button">Review my evidence <span>→</span></button>
+          <button id="step4NextBtn" class="primary-btn" type="button">Continue with my notes <span>→</span></button>
         </div>
       </div>
     </div>
@@ -284,14 +285,14 @@
 <div class="app-container reflection-container">
       <div class="reflection-intro">
         <p class="eyebrow">04 · YOUR FIT CHECK</p>
-        <h1>Your evidence is ready for Compass.</h1>
+        <h1 id="fitSummaryHeading">Compass will take it from here.</h1>
         <p>Compass will consider your evidence alongside independent research, including options you have not yet considered.</p>
       </div>
       <div id="step4SummaryGrid" class="step4-summary-grid"></div>
       <div class="step4-next-note">
         <span class="card-label">WHY THIS MATTERS</span>
-        <h2>Unknown does not mean bad.</h2>
-        <p>It means you have found a question worth answering. Compass will research the gaps and flag any information that still needs verification.</p>
+        <h2>You do not need all the answers.</h2>
+        <p>Compass will research the options and flag anything that still needs verification.</p>
       </div>
       <div class="reflection-footer">
         <div><strong>Now pull it together.</strong><span>Compass will show you what the decision looks like today and what could make it clearer.</span></div>
@@ -361,7 +362,7 @@
     <div class="app-container reflection-container">
       <div class="reflection-intro">
         <p class="eyebrow">02 · YOUR DECISION FRAME</p>
-        <h1>Now the question is clearer.</h1>
+        <h1 id="decisionFrameHeading">Your decision is becoming clearer.</h1>
         <p>These are the criteria Compass will use to evaluate possible directions and recommend a pathway.</p>
       </div>
 
