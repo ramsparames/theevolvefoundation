@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../v2.css">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=57119a8">
 </head>
 <body class="compass-app">
 <header class="compass-header">
@@ -305,13 +305,16 @@
   </section>
 
   <section id="step5View" class="app-view">
-<div class="app-container reflection-container">
+<div class="app-container reflection-container" id="compassReportShell">
+      <nav id="compassReportNav" class="compass-report-nav hidden" aria-label="My Compass"></nav>
+      <div class="compass-report-main">
       <div class="reflection-intro">
         <p class="eyebrow">05 · MY COMPASS</p>
         <h1 id="step5Heading">Let’s find your direction.</h1>
         <p id="step5Intro">Compass brings together your evidence and real-world research to help you decide.</p>
       </div>
       <div id="step5StudentGrid" class="step5-student-grid"></div>
+      <section id="compassJourneyPanel" aria-label="My Compass journey" hidden></section>
       <div class="step5-next hidden">
         <span class="card-label">YOUR NEXT MOVE</span>
         <h2 id="step5NextTitle"></h2>
@@ -353,8 +356,7 @@
         <p id="parentSummaryStatus" class="status" role="status"></p>
         <p class="parent-summary-note">Your parent receives the completed recommendation, supporting evidence and next steps. Compass uses AI-assisted research; this is guidance, not a guarantee.</p>
       </section>
-    </div>
-  </section>
+      </div>
     </div>
   </section>
 
@@ -409,6 +411,6 @@
     </div>
   </section>
 </main>
-<script src="app.js?v=108ae6c"></script>
+<script src="app.js?v=57119a8"></script>
 </body>
 </html>
