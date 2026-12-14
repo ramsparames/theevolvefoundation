@@ -4207,6 +4207,19 @@ function compassHistoryPanel(container,{welcome=false,reportMenu=false}={}){
         panel.hidden=false;panel.textContent="This account belongs to another student. Sign in using the correct student’s secure Compass link.";const signIn=document.createElement("button");signIn.type="button";signIn.className="secondary-btn";signIn.textContent="Sign in";signIn.addEventListener("click",()=>{state.recoverOnly=false;state.saveReturnView="step5";show("auth");});panel.appendChild(signIn);return;
       }
       const running=data.jobStatus==="running";
+      if(welcome){
+        panel.replaceChildren();
+        panel.hidden=!data.hasDraft&&!reports.length&&!running;
+        if(panel.hidden)return;
+        const heading=document.createElement("h2");heading.textContent=compassAccountStudent?"Welcome back, "+compassAccountStudent+".":"Welcome back.";
+        const copy=document.createElement("p");copy.textContent=running?"Your recommendation is being prepared. Return to My Compass to check its progress.":reports.length?"Your personalised recommendation and saved reports are ready in My Compass.":"Your saved assessment is ready to continue.";
+        const open=document.createElement("button");open.type="button";open.className="primary-btn";open.textContent=reports.length||running?"Open My Compass →":"Continue saved assessment →";
+        open.addEventListener("click",()=>{if(running||data.hasDraft)restoreCompassAccount();else if(reports.length)compassViewArchived(reports[reports.length-1]);});
+        panel.append(heading,copy,open);
+        panel.classList.add("compass-welcome-account");
+        if(running&&state.step==="welcome")setTimeout(load,4000);
+        return;
+      }
       if(!welcome&&!compassArchiveSelection&&!compassCurrentReport()){
         const matching=[...reports].reverse().find(record=>compassEvidenceMatches(record.fingerprint,compassResearchEvidence())&&(!step5State.reassessmentDraft||record.reportId!==step5State.reassessmentBaseId));
         if(matching){compassUseReport(matching);renderStep5();return;}
@@ -4363,7 +4376,7 @@ function init(){
   input.addEventListener("input",()=>{document.getElementById("welcomeNameError").textContent="";});
   const viewButton=document.getElementById("viewSavedCompassBtn");
   if(viewButton){viewButton.classList.toggle("hidden",!(saved&&step5State.reportSaved&&!saved.reportId));viewButton.addEventListener("click",()=>openStep5());}
-  compassHistoryPanel(document.querySelector("#welcomeView .intro-grid>div"),{welcome:true});
+  compassHistoryPanel(document.getElementById("compassWelcomeAccount"),{welcome:true});
   const signIn=document.getElementById("compassSignInBtn");signIn.addEventListener("click",()=>{state.recoverOnly=true;state.authPurpose="signin";state.saveReturnView="welcome";show("auth");});
   const localResume=document.getElementById("compassLocalResume");const hasDraft=Boolean(state.answers.__studentName)&&!saved;
   localResume.hidden=!hasDraft;
