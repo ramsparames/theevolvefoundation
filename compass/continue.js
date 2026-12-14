@@ -39,6 +39,12 @@ const link=document.getElementById("continue");
       ...(data.answers||{})
     };
 
+    // Email verification is not a purchase. Restore paid preview progress only
+    // when the saved account explicitly has that flag.
+    if(restored.__paid!==true&&restored.__studentName&&restored.__compass_view==="payment"){
+      restored.__paid=false;
+      restored.__compass_view="payment";
+    }
     const restoredIndex=
       Number(restored.__compass_index||0);
 
@@ -62,7 +68,7 @@ const link=document.getElementById("continue");
       "Opening your Compass…";
 
     window.location.replace(
-      "app.html?resume=1"
+      restored.__compass_view==="payment"&&restored.__paid!==true?"app.html?resume=1&checkout=1":"app.html?resume=1"
     );
 
   }
