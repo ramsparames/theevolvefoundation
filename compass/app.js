@@ -3612,7 +3612,7 @@ function start(){
   if(!name){error.textContent="Please enter your first name.";input.focus();return;}
   error.textContent="";
 
-  if((step5State.research||state.answers.__studentName)&&!window.confirm("Start a new assessment on this device? Saved account reports remain available. Use My Compass reports to begin your included reassessment."))return;
+  if((step5State.research||state.answers.__studentName)&&!window.confirm("Start a new assessment on this device? The unfinished answers on this device will be replaced. Any reports already saved to your account remain available."))return;
   compassArchiveSelection=null;state.recoverOnly=false;state.authPurpose="";
   state.index=0;
   state.answers={__studentName:name};
@@ -3820,9 +3820,9 @@ document.getElementById("authForm")
 
       }
 
-      document.getElementById("continueMessage")
-        .textContent=
-          `Check ${state.email} for your secure link. Open it to sign in and continue your saved Compass.`;
+      const wasRecovering=Boolean(state.recoverOnly),wasRegistering=state.authPurpose==="register";
+      document.getElementById("continueMessage").textContent=wasRecovering?`If a Compass account exists for ${state.email}, a secure sign-in link will arrive there. If you have not registered yet, start with the free Know Me reflection.`:`Check ${state.email} for your secure link. Open it to verify your email and continue your Compass.`;
+      if(wasRegistering)state.saveReturnView="reflection";
       state.recoverOnly=false;
       state.authPurpose="";
       show("continue");
@@ -4347,6 +4347,7 @@ function init(){
     window.location.search
   );
 
+  document.getElementById("followupInput").addEventListener("input",event=>{const q=QUESTIONS[state.index];if(q?.followup){state.answers[q.key+"_example"]=event.target.value;persist();}});
   const saved=compassCurrentReport();
   const input=document.getElementById("welcomeStudentName");
   input.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();start();}});
