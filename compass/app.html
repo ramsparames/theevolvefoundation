@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../v2.css">
-<link rel="stylesheet" href="app.css?v=57119a8">
+<link rel="stylesheet" href="app.css?v=d47a01d">
 </head>
 <body class="compass-app">
 <header class="compass-header">
@@ -31,9 +31,12 @@
         <p class="lede">You don't need to know exactly what you want to do. Compass helps you discover a suitable direction and build a plan to get there.</p>
         <p class="lede small">Compass combines your strengths, interests and experiences with research to recommend suitable career pathways, courses and colleges, and help you take your next steps.</p>
         <button id="viewSavedCompassBtn" type="button" class="secondary-btn hidden">View my Compass report</button>
+        <div id="compassLocalResume" class="compass-local-resume" hidden><h2>Continue where you left off</h2><p id="compassLocalResumeCopy"></p><button id="compassLocalResumeBtn" type="button" class="secondary-btn">Continue my assessment →</button></div>
+        <div class="compass-entry-new"><h2>New to Compass?</h2>
         <div class="compass-welcome-name"><label for="welcomeStudentName">Student’s first name</label><input id="welcomeStudentName" type="text" autocomplete="given-name" maxlength="60" placeholder="Enter first name" aria-describedby="welcomeNameHint welcomeNameError" required><p id="welcomeNameHint" class="microcopy">We’ll use this to personalise your Compass experience.</p><p id="welcomeNameError" class="form-error" role="alert"></p></div>
         <button id="startBtn" class="primary-btn">Start Compass <span>→</span></button>
-        <p class="microcopy">Start with the free five-question Know Me section.</p>
+        <p class="microcopy">Start with the free five-question Know Me section. No registration required to get started.</p></div>
+        <div class="compass-entry-returning"><h2>Already registered?</h2><p>Access your saved assessment, recommendations and reports.</p><button id="compassSignInBtn" type="button" class="secondary-btn">Sign in to My Compass →</button></div>
       </div>
       <div class="journey-card">
         <p class="eyebrow">HOW IT WORKS</p>
@@ -101,17 +104,19 @@
     <div class="app-container auth-container">
       <div class="auth-card">
         <p class="eyebrow">SAVE YOUR COMPASS</p>
-        <h1>Want to continue later?</h1>
-        <p>Enter your email and we'll send you a secure link to continue your Compass. No password to remember.</p>
+        <h1 id="authHeading">Create your Compass account</h1>
+        <p id="authIntro">Create your personal Compass account to continue.</p>
+        <ul id="authBenefits" class="compass-auth-benefits" hidden><li>Automatically save your progress</li><li>Access your personalised decision reports</li><li>Share your recommendations with your parents</li><li>Use your complimentary reassessment</li></ul>
         <form id="authForm">
           <div id="saveStudentNameField"><label for="nameInput">Student’s first name <span>(optional)</span></label>
           <input id="nameInput" name="name" autocomplete="given-name" maxlength="60"></div>
           <label for="emailInput">Email</label>
           <input id="emailInput" name="email" type="email" autocomplete="email" required>
-          <button class="primary-btn" type="submit">Send me my Compass link <span>→</span></button>
+          <button id="authSubmit" class="primary-btn" type="submit">Continue securely →</button>
           <p id="authStatus" class="status" role="status"></p>
         </form>
-        <p class="privacy-note">Your Compass is private. You choose if and when you share it with a parent.</p>
+        <p class="privacy-note">No password to remember. Your Compass is private, and you choose when to share it with a parent.</p>
+        <button id="authBackBtn" class="secondary-btn" type="button">← Back</button>
       </div>
     </div>
   </section>
@@ -120,9 +125,9 @@
     <div class="app-container auth-container">
       <div class="auth-card centered">
         <p class="eyebrow">CHECK YOUR EMAIL</p>
-        <h1>Your Compass is saved.</h1>
+        <h1>Check your email to continue.</h1>
         <p id="continueMessage">We sent a secure link to continue. You can close this page and come back whenever you're ready.</p>
-        <button id="backToReflection" class="secondary-btn" type="button">Back to my Compass</button>
+        <button id="backToReflection" class="secondary-btn" type="button">Back to Compass</button>
       </div>
     </div>
   </section>
@@ -411,6 +416,6 @@
     </div>
   </section>
 </main>
-<script src="app.js?v=57119a8"></script>
+<script src="app.js?v=d47a01d"></script>
 </body>
 </html>
