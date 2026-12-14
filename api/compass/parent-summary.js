@@ -7,6 +7,7 @@ const {
 }=require("./_lib");
 
 const {createHmac,timingSafeEqual}=require("node:crypto");
+const {ledger,state}=require("./_research");
 
 function plainReport(value){
   return String(value||"").replace(/https?:\/\/[^\s]+|[^ \n]+/g,word=>/^https?:\/\//i.test(word)?word:word.replace(/\*{1,3}|_{2,3}|`/g,""))
@@ -109,8 +110,8 @@ module.exports=async(req,res)=>{
     }
     let collegeRecommendation=suppliedCollege;
     if(version===1){
-      const data=typeof rows[0].data==="string"?JSON.parse(rows[0].data):rows[0].data;
-      const stored=data?.__step5?.research;
+      const history=state(await ledger(sql,rows[0]));
+      const stored=history.reports.find(report=>report.receipt===receipt);
       if(!stored||stored.receipt!==receipt||stored.parentSummary!==parentSummary||typeof stored.sections?.["COURSES AND COLLEGES"]!=="string"){
         return json(res,409,{ok:false,message:"Save your Compass report to your account before sharing the college recommendation."});
       }
@@ -137,7 +138,7 @@ module.exports=async(req,res)=>{
     }
     collegeText=personaliseCollegePathway(collegeText,firstName);
     const pathwayHtml=collegeText?'<div style="margin:24px 0;padding:18px 20px;background:#e4eee7;border:1px solid #dfe4e0"><h2 style="font-size:19px;margin:0 0 12px">Recommended college pathway</h2><p style="margin:0;line-height:1.7">'+escapeHtml(collegeText).replace(/\n/g,"<br>")+'</p></div>':"";
-    const summaryText=personalSummary+"\n\nResearch sources ("+researchedAt.slice(0,10)+"):\n"+sources.map((source,i)=>"["+(i+1)+"] "+plainReport(source.title)+": "+source.url).join("\n")+(note?"\n\nPersonal note:\n"+plainReport(note):"");
+    const summaryText=personalSummary+"\n\nRecommended college pathway\n"+collegeText+"\n\nResearch sources ("+researchedAt.slice(0,10)+"):\n"+sources.map((source,i)=>"["+(i+1)+"] "+plainReport(source.title)+": "+source.url).join("\n")+(note?"\n\nPersonal note:\n"+plainReport(note):"");
     if(
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
         parentEmail
