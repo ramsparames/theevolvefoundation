@@ -75,8 +75,7 @@ module.exports=async(req,res)=>{
     if(!timingSafeEqual(Buffer.from(expected,"hex"),Buffer.from(receipt,"hex"))){
       return json(res,409,{ok:false,message:"Please prepare a fresh Compass recommendation before sharing it."});
     }
-    const studentName=(String(body.reportStudentName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
-    if(!studentName)return json(res,400,{ok:false,message:"Confirm the student’s first name before sharing."});
+    const studentName=(String(body.reportStudentName||rows[0].name||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
     const studentEmail=normalizeEmail(rows[0].email);
     const course="";
     const colleges=[];
@@ -164,16 +163,21 @@ module.exports=async(req,res)=>{
         `
         : "";
 
-    const summaryHtml=
-      escapeHtml(summaryText)
-        .replace(/\n/g,"<br>");
+    const paragraphs=personalSummary.split(/\n\s*\n/).filter(Boolean);
+    const summaryHtml=paragraphs.map(piece=>{
+      const lines=piece.trim().split("\n");
+      let heading="";
+      if(/^how (?:you|parents) can support/i.test(lines[0])){heading='<h2 style="font-size:19px;margin:24px 0 12px">'+escapeHtml(studentName?"How you can support "+studentName:"How you can support the next step")+'</h2>';lines.shift();}
+      return heading+(lines.join("\n").trim()?'<p style="margin:0 0 18px;line-height:1.7">'+escapeHtml(lines.join("\n")).replace(/\n/g,"<br>")+'</p>':"");
+    }).join("")+(note?'<h2 style="font-size:18px">Personal note</h2><p>'+escapeHtml(plainReport(note))+'</p>':"");
+    const researchHtml='<div style="border-top:1px solid #dfe4e0;margin-top:24px;padding-top:16px;font-size:12px;color:#66716c"><strong>Research sources ('+escapeHtml(researchedAt.slice(0,10))+')</strong><ol>'+sources.filter(source=>/^https?:\/\//i.test(source.url)).map(source=>'<li><a href="'+escapeHtml(source.url)+'">'+escapeHtml(plainReport(source.title))+'</a></li>').join("")+'</ol></div>';
 
     const html=`
       <div style="margin:0;background:#f8f8f4;padding:32px 16px;font-family:Arial,sans-serif;color:#17201d">
         <div style="max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #dfe4e0">
           <div style="padding:28px 32px;border-bottom:1px solid #dfe4e0;background:#f7f1e7">
             <div style="font-size:11px;letter-spacing:.14em;color:#66716c">THE EVOLVE FOUNDATION · COMPASS</div>
-            <h1 style="margin:12px 0 0;font-family:Georgia,serif;font-size:34px;line-height:1.15;font-weight:500;color:#17201d">Compass Decision Report</h1>
+            <h1 style="margin:12px 0 0;font-family:Georgia,serif;font-size:34px;line-height:1.15;font-weight:500;color:#17201d">${studentName?escapeHtml(studentName)+"’s Compass Decision Report":"Compass Decision Report"}</h1>
             <p style="margin:8px 0 0;color:#66716c;font-size:15px;line-height:1.5">${greeting}</p>
           </div>
 
@@ -191,6 +195,7 @@ module.exports=async(req,res)=>{
               <p style="margin:8px 0 0;color:#4f5b55;font-size:14px;line-height:1.6">Talk through the recommendation together, help verify the course and college details, and support the next steps without putting pressure on the decision.</p>
             </div>
 
+            ${researchHtml}
             <p style="margin:24px 0 0;color:#7a847f;font-size:12px;line-height:1.6">
               Prepared using student evidence and AI-assisted analysis and research. This is educational guidance, not a guarantee. Verify admission details and costs with institutions.
             </p>
