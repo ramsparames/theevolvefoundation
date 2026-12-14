@@ -1220,3 +1220,5 @@ h1,h2,strong{font-family:var(--serif);font-weight:500}
 .compass-parent-delivery{grid-template-columns:minmax(0,1fr);max-width:520px}
 
 .compass-welcome-name{max-width:360px;margin:24px 0 16px}.compass-welcome-name label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}.compass-welcome-name input{display:block;width:100%;box-sizing:border-box;padding:13px 14px;background:#fff;border:1px solid var(--line);font:inherit;color:var(--ink)}.compass-welcome-name .microcopy{margin:8px 0 0}.compass-welcome-name .form-error:empty{display:none}#saveStudentNameField input{width:100%;box-sizing:border-box}
+
+#skipFitBtn{margin:0 0 24px}.compass-fit-field{margin:16px 0}.compass-fit-field textarea{min-height:72px}.step4-option-header h2{margin:0}.step4-criteria>p{color:#56625c;line-height:1.5}
