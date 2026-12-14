@@ -1406,6 +1406,10 @@ function compassDecisionFrame(decision,matters,wants,note){
 }
 function buildStep2Summary(){
   const frame=compassDecisionFrame(selectedLabels(STEP2_QUESTIONS[0])[0],selectedLabels(STEP2_QUESTIONS[1]),selectedLabels(STEP2_QUESTIONS[2]),step2State.answers.note_text);
+  const name=compassFirstName();
+  document.getElementById("decisionFrameHeading").textContent=name?name+", your decision is becoming clearer.":"Your decision is becoming clearer.";
+  // Keep the student's exact words as a quotation, not a change in Compass's narrative voice.
+  frame.noteCopy=String(step2State.answers.note_text||"").trim()?"You shared: “"+String(step2State.answers.note_text).trim()+"”":frame.noteCopy;
   const fields={summaryDecision:"decisionTitle",summaryDecisionCopy:"decisionCopy",summaryMattersTitle:"mattersTitle",summaryMatters:"mattersCopy",summaryWantsTitle:"wantsTitle",summaryWants:"wantsCopy",summaryNoteTitle:"noteTitle",summaryNote:"noteCopy"};
   Object.entries(fields).forEach(([id,key])=>{document.getElementById(id).textContent=frame[key];});
 }
@@ -2235,409 +2239,54 @@ function renderStep4Lens(){
 
 
 function renderStep4(){
-
   ensureStep4Options();
-  renderStep4Lens();
-
-  const container=
-    document.getElementById(
-      "step4Options"
-    );
-
-  container.innerHTML="";
-
+  const name=compassFirstName();
+  document.getElementById("fitHeading").textContent=name?name+", share what you know about your colleges.":"Share what you know about your colleges.";
+  const container=document.getElementById("step4Options");
+  container.replaceChildren();
+  document.querySelector(".step4-lens-card").classList.add("hidden");
+  document.querySelector(".step4-howto").classList.add("hidden");
   if(!step4State.options.length){
-    const note=document.createElement("p");note.textContent="You have not shortlisted colleges yet. Compass will research suitable options for you. Continue when ready.";
-    container.appendChild(note);
+    const p=document.createElement("p");p.textContent="You have not shortlisted colleges yet. Compass will research suitable options for you.";container.appendChild(p);
   }
-  document.querySelector(".step4-howto").classList.toggle("hidden",!step4State.options.length);
   step4State.options.forEach((item,index)=>{
-
-    const card=
-      document.createElement("article");
-
-    card.className=
-      "step4-option-card";
-
-    card.innerHTML=`
-      <div class="step4-option-header">
-        <div>
-          <span class="card-label">COLLEGE ${index+1} OF ${step4State.options.length}</span>
-          <h2></h2>
-          <p class="step4-course-context"></p>
-        </div>
-        <span class="step4-college-count">${STEP4_CRITERIA.length} checks</span>
-      </div>
-
-      <div class="step4-criteria"></div>
-    `;
-
-    card.querySelector("h2")
-      .textContent=item.option;
-
-    card.querySelector(
-      ".step4-course-context"
-    ).textContent=
-      item.course
-        ? `Course: ${item.course}`
-        : "";
-
-    const criteriaContainer=
-      card.querySelector(
-        ".step4-criteria"
-      );
-
-    STEP4_CRITERIA.forEach((criterion,criterionIndex)=>{
-
-      const value=
-        item.criteria[criterion.key] || {
-          level:"unknown",
-          evidence:"",
-          verify:""
-        };
-
-      const block=
-        document.createElement("section");
-
-      block.className=
-        "step4-criterion";
-
-      block.innerHTML=`
-        <div class="step4-criterion-head">
-          <span class="step4-criterion-number">0${criterionIndex+1}</span>
-          <div>
-            <span class="step4-criterion-kicker">CHECK ${criterionIndex+1}</span>
-            <h3 class="step4-criterion-title"></h3>
-            <p class="step4-criterion-description"></p>
-          </div>
-        </div>
-
-        <div class="step4-evidence-options"></div>
-
-        <div class="step4-choice-note" aria-live="polite"></div>
-
-        <div class="step4-optional-fields">
-          <label>
-            <span class="step4-field-title">What makes you say that?</span>
-            <span class="field-optional">Optional</span>
-            <textarea
-              data-step4-evidence="${criterion.key}"
-              rows="2"
-              maxlength="400"
-              placeholder="A fact, conversation, visit, website or experience."
-            ></textarea>
-          </label>
-
-          <label>
-            <span class="step4-field-title">What would you want to verify?</span>
-            <span class="field-optional">Optional</span>
-            <textarea
-              data-step4-verify="${criterion.key}"
-              rows="2"
-              maxlength="400"
-              placeholder="Something you would want to check before deciding."
-            ></textarea>
-          </label>
-        </div>
-      `;
-
-      block.querySelector(
-        ".step4-criterion-title"
-      ).textContent=
-        criterion.label;
-
-      block.querySelector(
-        ".step4-criterion-description"
-      ).textContent=
-        criterion.description;
-
-      const choices=
-        block.querySelector(
-          ".step4-evidence-options"
-        );
-
-      const choiceNote=
-        block.querySelector(
-          ".step4-choice-note"
-        );
-
-      const updateChoiceNote=()=>{
-
-        const selected=
-          STEP4_EVIDENCE_LEVELS.find(
-            level=>level.value===value.level
-          ) ||
-          STEP4_EVIDENCE_LEVELS[
-            STEP4_EVIDENCE_LEVELS.length-1
-          ];
-
-        choiceNote.textContent=
-          `${selected.label} — ${selected.description}`;
-
-      };
-
-      STEP4_EVIDENCE_LEVELS.forEach(level=>{
-
-        const button=
-          document.createElement("button");
-
-        button.type="button";
-        button.className="fit-choice";
-        button.dataset.step4Criterion=criterion.key;
-        button.dataset.step4Level=level.value;
-        button.setAttribute(
-          "aria-pressed",
-          value.level===level.value
-            ? "true"
-            : "false"
-        );
-
-        button.innerHTML=
-          `<span>${level.label}</span>`;
-
-        button.classList.toggle(
-          "selected",
-          value.level===level.value
-        );
-
-        button.addEventListener(
-          "click",
-          ()=>{
-
-            item.criteria[
-              criterion.key
-            ].level=
-              level.value;
-
-            value.level=
-              level.value;
-
-            persistStep4();
-
-            choices
-              .querySelectorAll(
-                "[data-step4-level]"
-              )
-              .forEach(other=>{
-
-                const selected=
-                  other===button;
-
-                other.classList.toggle(
-                  "selected",
-                  selected
-                );
-
-                other.setAttribute(
-                  "aria-pressed",
-                  selected
-                    ? "true"
-                    : "false"
-                );
-
-              });
-
-            updateChoiceNote();
-
-          }
-        );
-
-        choices.appendChild(button);
-
-      });
-
-      const evidence=
-        block.querySelector(
-          `[data-step4-evidence="${criterion.key}"]`
-        );
-
-      const verify=
-        block.querySelector(
-          `[data-step4-verify="${criterion.key}"]`
-        );
-
-      evidence.value=
-        value.evidence || "";
-
-      verify.value=
-        value.verify || "";
-
-      evidence.addEventListener(
-        "input",
-        ()=>{
-
-          item.criteria[
-            criterion.key
-          ].evidence=
-            evidence.value;
-
-          persistStep4();
-
-        }
-      );
-
-      verify.addEventListener(
-        "input",
-        ()=>{
-
-          item.criteria[
-            criterion.key
-          ].verify=
-            verify.value;
-
-          persistStep4();
-
-        }
-      );
-
-      updateChoiceNote();
-
-      criteriaContainer.appendChild(block);
-
+    const card=document.createElement("article");card.className="step4-option-card";
+    const header=document.createElement("div");header.className="step4-option-header";
+    const title=document.createElement("h2");title.textContent=item.option;header.appendChild(title);card.appendChild(header);
+    const body=document.createElement("div");body.className="step4-criteria";
+    const hint=document.createElement("p");hint.textContent="Only share what you already know. You can leave every field blank.";body.appendChild(hint);
+    STEP4_CRITERIA.forEach(criterion=>{
+      const value=item.criteria[criterion.key];
+      const label=document.createElement("label");label.className="parent-share-field compass-fit-field";
+      const caption=document.createElement("span");caption.textContent=criterion.label+" (optional)";
+      const input=document.createElement("textarea");input.rows=2;input.maxLength=800;input.placeholder="Anything you know, have heard, or want Compass to check";
+      input.value=[value.evidence,value.verify].filter(Boolean).join("\n");
+      input.addEventListener("input",()=>{value.evidence=input.value;value.verify="";value.level="unknown";persistStep4();});
+      label.append(caption,input);body.appendChild(label);
     });
-
-    container.appendChild(card);
-
+    card.appendChild(body);container.appendChild(card);
   });
-
-  document.getElementById(
-    "step4Error"
-  ).textContent="";
-
-  requestAnimationFrame(
-    scrollQuestionToTop
-  );
-
+  document.getElementById("step4Error").textContent="";
+  requestAnimationFrame(scrollQuestionToTop);
 }
-
 
 function buildStep4Summary(){
-
   ensureStep4Options();
-
-  const grid=
-    document.getElementById(
-      "step4SummaryGrid"
-    );
-
-  grid.innerHTML="";
-  if(!step4State.options.length){const note=document.createElement("p");note.textContent="No college shortlist yet. Compass will research suitable options as part of your recommendation.";grid.appendChild(note);}
-
-  step4State.options
-    .forEach((item,index)=>{
-
-      const card=
-        document.createElement("article");
-
-      card.className=
-        "step4-summary-card";
-
-      card.innerHTML=`
-        <span class="card-label">COLLEGE ${index+1}</span>
-
-        <h2></h2>
-
-        <p class="step4-summary-course"></p>
-
-        <div class="step4-summary-criteria"></div>
-
-        <button
-          type="button"
-          class="summary-change-btn"
-          data-step4-change="${index}"
-        >
-          Change →
-        </button>
-      `;
-
-      card.querySelector("h2")
-        .textContent=item.option;
-
-      card.querySelector(
-        ".step4-summary-course"
-      ).textContent=
-        item.course
-          ? `Course: ${item.course}`
-          : "";
-
-      const criteriaContainer=
-        card.querySelector(
-          ".step4-summary-criteria"
-        );
-
-      STEP4_CRITERIA.forEach(criterion=>{
-
-        const value=
-          item.criteria[criterion.key] || {
-            level:"unknown"
-          };
-
-        const level=
-          STEP4_EVIDENCE_LEVELS.find(
-            option=>
-              option.value===value.level
-          );
-
-        const row=
-          document.createElement("div");
-
-        row.className=
-          "step4-summary-section";
-
-        row.innerHTML=`
-          <span></span>
-          <strong></strong>
-        `;
-
-        row.querySelector("span")
-          .textContent=
-            criterion.label;
-
-        row.querySelector("strong")
-          .textContent=
-            level
-              ? level.label
-              : "Not enough evidence";
-
-        criteriaContainer.appendChild(row);
-
-        if(
-          value.evidence ||
-          value.verify
-        ){
-
-          const detail=
-            document.createElement("p");
-
-          const pieces=[];
-
-          if(value.evidence){
-            pieces.push(
-              `Evidence: ${value.evidence}`
-            );
-          }
-
-          if(value.verify){
-            pieces.push(
-              `Verify: ${value.verify}`
-            );
-          }
-
-          detail.textContent=
-            pieces.join(" ");
-
-          criteriaContainer.appendChild(detail);
-
-        }
-
-      });
-
-      grid.appendChild(card);
-
-    });
-
+  const name=compassFirstName();
+  document.getElementById("fitSummaryHeading").textContent=name?name+", Compass will take it from here.":"Compass will take it from here.";
+  const grid=document.getElementById("step4SummaryGrid");grid.replaceChildren();
+  let count=0;
+  step4State.options.forEach((item,index)=>{
+    const notes=STEP4_CRITERIA.map(c=>({label:c.label,value:item.criteria[c.key]})).filter(c=>c.value.evidence||c.value.verify||c.value.level!=="unknown");
+    if(!notes.length)return;
+    count++;
+    const card=document.createElement("article");card.className="step4-summary-card";
+    const h=document.createElement("h2");h.textContent=item.option;card.appendChild(h);
+    notes.forEach(note=>{const p=document.createElement("p");p.textContent=note.label+": "+[note.value.evidence,note.value.verify].filter(Boolean).join(" ");if(!note.value.evidence&&!note.value.verify)p.textContent+=step5EvidenceLabel(note.value.level);card.appendChild(p);});
+    const change=document.createElement("button");change.type="button";change.className="summary-change-btn";change.dataset.step4Change=index;change.textContent="Change →";card.appendChild(change);grid.appendChild(card);
+  });
+  if(!count){const p=document.createElement("p");p.textContent="No extra college information was provided. Compass will research the options and assess them against your priorities.";grid.appendChild(p);}
 }
-
 
 function openStep4(){
 
@@ -2650,6 +2299,8 @@ function openStep4(){
 
 }
 
+
+document.getElementById("skipFitBtn").addEventListener("click",()=>{persistStep4();openStep5();});
 
 document.getElementById("step4BackBtn")
   .addEventListener(
