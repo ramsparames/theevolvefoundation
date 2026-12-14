@@ -3748,7 +3748,7 @@ document.getElementById("backToReflection")
    ------------------------------------------------------- */
 
 document.getElementById("saveBtn")
-  .addEventListener("click",()=>{
+  .addEventListener("click",async()=>{
 
     const q=QUESTIONS[state.index];
 
@@ -3763,6 +3763,7 @@ document.getElementById("saveBtn")
 
     persist();
 
+    try{if(await compassVerifiedAccount()){await saveCompassDraft();window.alert("Your Compass progress is saved. You can return using your email sign-in link.");return;}}catch(e){window.alert(e.message);return;}
     state.recoverOnly=false;state.authPurpose="save";
     state.saveReturnView = state.step || "welcome";
 
@@ -4223,7 +4224,7 @@ function compassHistoryPanel(container,{welcome=false,reportMenu=false}={}){
       }
       const running=data.jobStatus==="running";
       if(welcome){
-        if(state.answers.__needsRegistration===true)return;
+        if(state.answers.__needsRegistration===true){compassAccountStudent="";compassAccountRunning=false;return;}
         panel.replaceChildren();
         panel.hidden=!data.hasDraft&&!reports.length&&!running;
         if(panel.hidden)return;
