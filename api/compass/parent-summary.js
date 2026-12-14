@@ -75,13 +75,16 @@ module.exports=async(req,res)=>{
     if(!timingSafeEqual(Buffer.from(expected,"hex"),Buffer.from(receipt,"hex"))){
       return json(res,409,{ok:false,message:"Please prepare a fresh Compass recommendation before sharing it."});
     }
-    const studentName=String(rows[0].name||"").slice(0,120);
+    const studentName=(String(body.reportStudentName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
+    if(!studentName)return json(res,400,{ok:false,message:"Confirm the student’s first name before sharing."});
     const studentEmail=normalizeEmail(rows[0].email);
     const course="";
     const colleges=[];
     const note=String(body.note||"").trim().slice(0,1000);
     const firstName=(studentName.trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
     let personalSummary=plainReport(parentSummary);
+    const originalName=(String(body.originalReportName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
+    if(originalName&&originalName!==firstName)personalSummary=personalSummary.split(originalName).join(firstName);
     if(firstName) personalSummary=personalSummary.replace(/\bthe student[’']s\b/gi,()=>firstName+"’s").replace(/\bthe student\b/gi,()=>firstName);
     const summaryText=personalSummary+"\n\nResearch sources ("+researchedAt.slice(0,10)+"):\n"+sources.map((source,i)=>"["+(i+1)+"] "+plainReport(source.title)+": "+source.url).join("\n")+(note?"\n\nPersonal note:\n"+plainReport(note):"");
     if(
