@@ -25,6 +25,8 @@ module.exports=async(req,res)=>{
     if(!process.env.RESEND_API_KEY)return json(res,503,{ok:false,message:"Email delivery is temporarily unavailable."});
     // The local registration marker is never stored in a verified account draft.
     const {__needsRegistration,...accountAnswers}=answers;
+    const registering=body.register===true&&!body.recoverOnly;
+    const initialAnswers=registering?{...accountAnswers,__paid:false,__compass_view:"payment"}:accountAnswers;
     const sql=getSql();
     await ensureAccounts(sql);
     const current=currentSession(req);
@@ -36,7 +38,7 @@ module.exports=async(req,res)=>{
       let candidate=legacy.length?String(legacy[0].id):crypto.randomUUID();
       if(!legacy.length){
         await sql`INSERT INTO compass_sessions(id,email,name,data,status,magic_token_hash,magic_expires_at,created_at,updated_at)
-          VALUES(${candidate},${email},${name||null},${JSON.stringify({...accountAnswers,__compass_index:index})}::jsonb,'in_progress',NULL,NULL,now(),now())`;
+          VALUES(${candidate},${email},${name||null},${JSON.stringify({...initialAnswers,__compass_index:index})}::jsonb,'in_progress',NULL,NULL,now(),now())`;
       }
       await sql`INSERT INTO compass_account_identity(email,session_id) VALUES(${email},${candidate}) ON CONFLICT(email) DO NOTHING`;
       accounts=await sql`SELECT session_id FROM compass_account_identity WHERE email=${email}`;
@@ -60,11 +62,14 @@ module.exports=async(req,res)=>{
     if(!issued.length)return json(res,200,{ok:true});
     const origin=process.env.APP_ORIGIN||"https://"+req.headers.host;
     const link=origin+"/compass/continue.html?token="+encodeURIComponent(rawToken);
+    const mailTitle=registering?"Verify your Compass account":"Continue your Compass";
+    const mailCopy=registering?"Verify your email to continue to Compass access options. If you already have an account, your saved progress and reports will be recovered.":"Use this secure link to return to your Compass account and saved progress.";
+    const mailButton=registering?"Verify email and continue →":"Continue Compass →";
     let response;
     try{
       response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json"},signal:AbortSignal.timeout(15000),body:JSON.stringify({
-        from:process.env.MAIL_FROM||"The Evolve Foundation <enquire@theevolvefoundation.com>",to:[email],subject:"Continue your Compass",
-        html:'<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;padding:32px;color:#17201d"><p style="letter-spacing:.14em;font-size:11px">THE EVOLVE FOUNDATION · COMPASS</p><h1 style="font-family:Georgia,serif;font-size:34px;font-weight:500">Continue your Compass</h1><p>Use this secure link to return to your Compass account and saved progress.</p><p style="margin:28px 0"><a href="'+link+'" style="display:inline-block;background:#17201d;color:#fff;text-decoration:none;padding:14px 20px">Continue Compass →</a></p><p style="font-size:12px;color:#7a847f">This link expires in 30 minutes.</p></div>'
+        from:process.env.MAIL_FROM||"The Evolve Foundation <enquire@theevolvefoundation.com>",to:[email],subject:mailTitle,
+        html:'<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;padding:32px;color:#17201d"><p style="letter-spacing:.14em;font-size:11px">THE EVOLVE FOUNDATION · COMPASS</p><h1 style="font-family:Georgia,serif;font-size:34px;font-weight:500">'+mailTitle+'</h1><p>'+mailCopy+'</p><p style="margin:28px 0"><a href="'+link+'" style="display:inline-block;background:#17201d;color:#fff;text-decoration:none;padding:14px 20px">'+mailButton+'</a></p><p style="font-size:12px;color:#7a847f">This link expires in 30 minutes.</p></div>'
       })});
     }catch(e){console.error("Compass link email failed",e.name);}
     if(!response?.ok){
