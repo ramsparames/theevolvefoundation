@@ -3072,8 +3072,25 @@ function compassParentText(saved){
 function compassSourceText(saved){
   return "Research sources ("+saved.researchedAt.slice(0,10)+"):\n"+saved.sources.map((source,i)=>"["+(i+1)+"] "+compassPlainText(source.title)+": "+source.url).join("\n");
 }
+function personaliseCollegePathway(text,name){
+  if(!name)return text;
+  const possessive=name+"’s";
+  return String(text||"").split(/(https?:\/\/[^\s]+)/gi).map(segment=>{
+    if(/^https?:\/\//i.test(segment))return segment;
+    return segment
+      .replace(/\byour family[’']s budget\b/gi,"the family’s budget")
+      .replace(/\byourself\b/gi,()=>name)
+      .replace(/\byou[’']re\b/gi,()=>name+" is")
+      .replace(/\byou[’']ve\b/gi,()=>name+" has")
+      .replace(/\byou[’']ll\b/gi,()=>name+" will")
+      .replace(/\byou[’']d\b/gi,()=>name+" would")
+      .replace(/\byou (are|have|need|want|prefer|meet|qualify|receive|secure|choose|apply|plan|know|enjoy|do)\b/gi,(_,verb)=>name+" "+({are:"is",have:"has",need:"needs",want:"wants",prefer:"prefers",meet:"meets",qualify:"qualifies",receive:"receives",secure:"secures",choose:"chooses",apply:"applies",plan:"plans",know:"knows",enjoy:"enjoys",do:"does"}[verb.toLowerCase()]))
+      .replace(/\byour\b/gi,()=>possessive)
+      .replace(/\byou\b/gi,()=>name);
+  }).join("");
+}
 function compassParentCollegeText(saved){
-  return compassReportBody(saved?.sections?.["COURSES AND COLLEGES"]||"",saved);
+  return personaliseCollegePathway(compassReportBody(saved?.sections?.["COURSES AND COLLEGES"]||"",saved),compassFirstName(saved));
 }
 function buildParentSummary(){
   const saved=compassCurrentReport();
