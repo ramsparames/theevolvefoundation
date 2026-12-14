@@ -1,6 +1,6 @@
 const {getSql,json,parseBody}=require("./_lib");
 const {createHmac}=require("node:crypto");
-const attempts=new Map();
+const {ledger,state,claim,complete,fail}=require("./_research");
 const HEADINGS=["RECOMMENDED DIRECTION","WHY THIS FITS YOU","ALTERNATIVE PATHWAY","COURSES AND COLLEGES","YOUR ACTION PLAN","BEFORE YOU COMMIT","PARENT SUMMARY"];
 function plainReport(value){
   return String(value||"").replace(/https?:\/\/[^\s]+|[^ \n]+/g,word=>/^https?:\/\//i.test(word)?word:word.replace(/\*{1,3}|_{2,3}|`/g,""))
@@ -15,25 +15,28 @@ function reportName(value){
   return (String(value||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
 }
 module.exports=async(req,res)=>{
-  if(req.method!=="POST") return json(res,405,{ok:false,message:"Method not allowed."});
+  if(!["GET","POST"].includes(req.method)) return json(res,405,{ok:false,message:"Method not allowed."});
+  let sql,job;
   try{
     const match=(req.headers.cookie||"").match(/(?:^|;\s*)compass_session=([^;]+)/);
     if(!match) return json(res,401,{ok:false,message:"Sign in before requesting Compass research."});
     const id=decodeURIComponent(match[1]);
-    const sql=getSql();
-    const rows=await sql`SELECT id,name FROM compass_sessions WHERE id=${id} LIMIT 1`;
+    sql=getSql();
+    const rows=await sql`SELECT id,name,data FROM compass_sessions WHERE id=${id} LIMIT 1`;
     if(!rows.length) return json(res,401,{ok:false,message:"Sign in before requesting Compass research."});
+    if(req.method==="GET")return json(res,200,state(await ledger(sql,rows[0])));
     const body=await parseBody(req);
     const firstName=reportName(body.studentName);
+    if(!firstName)return json(res,400,{ok:false,message:"The student’s first name is required."});
     if(body.consent!==true || !body.evidence || typeof body.evidence!=="object") return json(res,400,{ok:false,message:"Evidence and consent are required."});
     const evidence=JSON.stringify(body.evidence);
     if(evidence.length>16000) return json(res,400,{ok:false,message:"Please shorten your evidence."});
     if(!process.env.OPENAI_API_KEY){console.error("Compass configuration: OPENAI_API_KEY is missing");return json(res,503,{ok:false,code:"COMPASS_UNAVAILABLE",message:"Compass is temporarily unavailable. Your answers are safe. Please try again later."});}
-    const now=Date.now();
-    for(const [key,value] of attempts) if(now-value.start>3600000) attempts.delete(key);
-    const limit=attempts.get(id)||{start:now,count:0};
-    if(limit.count>=4) return json(res,429,{ok:false,message:"Research limit reached. Please try again later."});
-    limit.count++; attempts.set(id,limit);
+    if(!body.answers||typeof body.answers!=="object"||Array.isArray(body.answers)||JSON.stringify(body.answers).length>200000)return json(res,400,{ok:false,message:"Save your assessment before starting research."});
+    job=await claim(sql,rows[0],firstName,body.evidence);
+    if(!job.jobId)return json(res,job.status,job.body);
+    const draft={...body.answers,__studentName:firstName,__step5:{reviewed:true,reportSaved:false,pendingJobId:job.jobId}};
+    await sql`UPDATE compass_sessions SET data=${JSON.stringify(draft)}::jsonb,status='in_progress',updated_at=NOW() WHERE id=${id}`;
     const response=await fetch("https://api.openai.com/v1/responses",{
       method:"POST",
       headers:{Authorization:"Bearer "+process.env.OPENAI_API_KEY,"Content-Type":"application/json"},
@@ -72,10 +75,17 @@ module.exports=async(req,res)=>{
     const parentSummary=sections["PARENT SUMMARY"];
     const collegeRecommendation=sections["COURSES AND COLLEGES"];
     const receipt=createHmac("sha256",process.env.OPENAI_API_KEY).update(JSON.stringify([id,researchedAt,parentSummary,sources,collegeRecommendation])).digest("hex");
-    return json(res,200,{ok:true,report:HEADINGS.map(key=>"## "+key+"\n"+sections[key]).join("\n\n"),sections,parentSummary,sources,researchedAt,receipt,firstName,languageVersion:2,receiptVersion:2});
+    const record=await complete(sql,job,{fingerprint:evidence,report:HEADINGS.map(key=>"## "+key+"\n"+sections[key]).join("\n\n"),sections,parentSummary,sources,researchedAt,receipt,firstName,languageVersion:2,receiptVersion:2});
+    try{
+      await sql`UPDATE compass_sessions SET data=jsonb_set(data,'{__step5}',${JSON.stringify({reviewed:true,reportSaved:true,research:record})}::jsonb),updated_at=NOW()
+        WHERE id=${id} AND data->'__step5'->>'pendingJobId'=${job.jobId}`;
+    }catch(e){console.error("Compass draft sync failed",e.name);}
+    return json(res,200,{ok:true,...record});
   }catch(error){
     console.error("Compass research failed",error.name);
     if(error.name==="TimeoutError"||error.name==="AbortError")return json(res,504,{ok:false,code:"RESEARCH_TIMEOUT",message:"Compass research took longer than expected. Your answers are unchanged. Please select Discover my direction to try again."});
     return json(res,500,{ok:false,message:"Unable to complete research right now. Your answers are unchanged. Please try again."});
+  }finally{
+    if(sql&&job?.jobId)try{await fail(sql,job);}catch(e){console.error("Compass lease cleanup failed",e.name);}
   }
 };
