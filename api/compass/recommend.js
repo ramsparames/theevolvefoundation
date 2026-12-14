@@ -97,13 +97,7 @@ module.exports=async(req,res)=>{
     const draft={...body.answers,__studentName:firstName,__step5:{reviewed:true,reportSaved:false,pendingJobId:job.jobId}};
     stage="save-draft";
     await sql`UPDATE compass_sessions SET data=${JSON.stringify(draft)}::jsonb,status='in_progress',updated_at=NOW() WHERE id=${id}`;
-    if(process.env.VERCEL==="1"){
-      stage="background-import";
-      const {waitUntil}=require("@vercel/functions");
-      stage="background-schedule";
-      waitUntil(runResearch(sql,job,id,firstName,evidence,draft));
-      return json(res,202,{ok:false,code:"RESEARCH_RUNNING",message:"Compass is preparing your recommendation. You may return to check your report."});
-    }
+    stage="research";
     const outcome=await runResearch(sql,job,id,firstName,evidence,draft);
     return json(res,outcome.status,outcome.body);
   }catch(error){
