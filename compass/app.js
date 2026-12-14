@@ -3984,6 +3984,8 @@ function resumeFromSavedCompass(){
   }
 
 
+  if(state.answers.__paid===false){localStorage.removeItem(PAYMENT_KEY);delete state.answers.__paid;}
+
   if(state.answers.__paid){
 
     localStorage.setItem(
@@ -4383,6 +4385,7 @@ function init(){
   if(hasDraft){document.getElementById("compassLocalResumeCopy").textContent="Continue "+state.answers.__studentName+"’s assessment on this browser. No email is needed for the free reflection.";document.getElementById("compassLocalResumeBtn").addEventListener("click",()=>resumeFromSavedCompass());}
   document.getElementById("authBackBtn").addEventListener("click",()=>{const view=state.authPurpose==="register"?"reflection":state.saveReturnView||"welcome";state.recoverOnly=false;state.authPurpose="";if(view==="reflection")buildReflection();show(view);});
   const reload=performance.getEntriesByType("navigation")[0]?.type==="reload";
+  if(params.get("checkout")==="1"&&state.answers.__compass_view==="payment"&&state.answers.__paid!==true){localStorage.removeItem(PAYMENT_KEY);resumeFromSavedCompass();return;}
   if(params.get("resume")==="1"||(reload&&state.answers.__studentName)){
     resumeFromSavedCompass();
   }
