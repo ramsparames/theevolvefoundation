@@ -8,6 +8,10 @@ const {
 
 const {createHmac,timingSafeEqual}=require("node:crypto");
 
+function plainReport(value){
+  return String(value||"").replace(/https?:\/\/[^\s]+|[^ \n]+/g,word=>/^https?:\/\//i.test(word)?word:word.replace(/\*{1,3}|_{2,3}|`/g,""))
+    .replace(/[\u2013\u2014\u2015]/g,"; ").replace(/[ \t]+;/g,";").replace(/;[ \t]+/g,"; ").replace(/^[ \t]*#{1,6}\s+/gm,"").trim();
+}
 function escapeHtml(value){
   return String(value||"")
     .replace(/&/g,"&amp;")
@@ -71,7 +75,10 @@ module.exports=async(req,res)=>{
     const course="";
     const colleges=[];
     const note=String(body.note||"").trim().slice(0,1000);
-    const summaryText=parentSummary+"\n\nResearch sources ("+researchedAt.slice(0,10)+"):\n"+sources.map((source,i)=>"["+(i+1)+"] "+source.title+": "+source.url).join("\n")+(note?"\n\nPersonal note:\n"+note:"");
+    const firstName=(studentName.trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
+    let personalSummary=plainReport(parentSummary);
+    if(firstName) personalSummary=personalSummary.replace(/\bthe student[’']s\b/gi,()=>firstName+"’s").replace(/\bthe student\b/gi,()=>firstName);
+    const summaryText=personalSummary+"\n\nResearch sources ("+researchedAt.slice(0,10)+"):\n"+sources.map((source,i)=>"["+(i+1)+"] "+plainReport(source.title)+": "+source.url).join("\n")+(note?"\n\nPersonal note:\n"+plainReport(note):"");
     if(
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
         parentEmail
@@ -120,7 +127,7 @@ module.exports=async(req,res)=>{
 
     const greeting=
       studentName
-        ? `A Compass decision report from ${escapeHtml(studentName)}`
+        ? `A personalised recommendation for ${escapeHtml(studentName)}`
         : "A Compass decision report";
 
     const collegeHtml=
@@ -158,7 +165,7 @@ module.exports=async(req,res)=>{
         <div style="max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #dfe4e0">
           <div style="padding:28px 32px;border-bottom:1px solid #dfe4e0;background:#f7f1e7">
             <div style="font-size:11px;letter-spacing:.14em;color:#66716c">THE EVOLVE FOUNDATION · COMPASS</div>
-            <h1 style="margin:12px 0 0;font-family:Georgia,serif;font-size:34px;line-height:1.15;font-weight:500;color:#17201d">My Compass · Decision Report</h1>
+            <h1 style="margin:12px 0 0;font-family:Georgia,serif;font-size:34px;line-height:1.15;font-weight:500;color:#17201d">Compass Decision Report</h1>
             <p style="margin:8px 0 0;color:#66716c;font-size:15px;line-height:1.5">${greeting}</p>
           </div>
 
@@ -172,8 +179,8 @@ module.exports=async(req,res)=>{
             </div>
 
             <div style="margin-top:28px;padding:18px 20px;background:#e4eee7;border:1px solid #dfe4e0">
-              <div style="font-size:11px;letter-spacing:.12em;color:#66716c;font-weight:600">HOW I WOULD LIKE YOU TO HELP</div>
-              <p style="margin:8px 0 0;color:#4f5b55;font-size:14px;line-height:1.6">Listen to what I am thinking, help me find reliable information and ask questions without trying to make the decision for me.</p>
+              <div style="font-size:11px;letter-spacing:.12em;color:#66716c;font-weight:600">HOW YOU CAN SUPPORT THE NEXT STEP</div>
+              <p style="margin:8px 0 0;color:#4f5b55;font-size:14px;line-height:1.6">Talk through the recommendation together, help verify the course and college details, and support the next steps without putting pressure on the decision.</p>
             </div>
 
             <p style="margin:24px 0 0;color:#7a847f;font-size:12px;line-height:1.6">
