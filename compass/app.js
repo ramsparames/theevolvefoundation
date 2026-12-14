@@ -156,6 +156,8 @@ function show(view){
   views[view].classList.add("active");
   window.scrollTo({top:0,behavior:"instant"});
   state.step=view;
+  if(view==="step5")history.replaceState(null,"",location.pathname+"?resume=1");
+  else if(view==="welcome"||view==="question")history.replaceState(null,"",location.pathname);
 }
 
 function selectedFor(q){
@@ -3377,12 +3379,13 @@ function compassPlainText(value){
     }).join("").replace(/^[ \t]*#{1,6}\s+/gm,"").trim();
 }
 function compassFirstName(saved){
-  return (String(saved?.firstName||state.name||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
+  return (String(state.answers.__studentName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
 }
 function compassParentText(saved){
   let value=compassPlainText(saved.parentSummary);
   const name=compassFirstName(saved);
-  if(name && saved.languageVersion!==2){
+  if(saved.firstName && saved.firstName!==name)value=value.split(saved.firstName).join(name||"your child");
+  if(name){
     value=value.replace(/\bthe student[’']s\b/gi,()=>name+"’s").replace(/\bthe student\b/gi,()=>name);
   }
   return value;
@@ -3400,14 +3403,16 @@ function renderStep5(){
   const saved=compassCurrentReport();
   grid.replaceChildren();
   document.getElementById("parentSummaryPanel").classList.add("hidden");
-  document.getElementById("parentSummaryBtn").classList.toggle("hidden",!saved);
-  document.getElementById("parentSummaryBtn").disabled=!saved;
+  const shareReady=Boolean(saved&&compassFirstName(saved));
+  document.getElementById("parentSummaryBtn").classList.toggle("hidden",!shareReady);
+  document.getElementById("parentSummaryBtn").disabled=!shareReady;
   document.querySelector("#step5View .step5-next").classList.add("hidden");
   document.getElementById("parentSummaryText").value=buildParentSummary();
   document.getElementById("parentSummaryStatus").textContent="";
   document.getElementById("compassParentNote").value="";
   document.getElementById("step5Heading").textContent=saved?(compassFirstName(saved)?compassFirstName(saved)+", your Compass decision report":"My Compass decision report"):"Let's find your direction.";
   document.getElementById("step5Intro").textContent=saved?"Your recommended direction, the evidence behind it and a practical plan for what comes next.":"Compass will connect your experiences, priorities and academic context with real-world research.";
+  renderCompassName(grid,saved);
   renderCompassRecommendation(grid);
 }
 
@@ -3418,11 +3423,7 @@ function openStep5(){
   renderStep5();
   show("step5");
   requestAnimationFrame(scrollQuestionToTop);
-  if(!state.name){
-    fetch("../api/compass/session").then(res=>res.ok?res.json():null).then(data=>{
-      if(data?.session?.name){state.name=data.session.name;if(state.step==="step5"&&compassCurrentReport()&&!compassCurrentReport().firstName)renderStep5();}
-    }).catch(()=>{});
-  }
+
 }
 
 document.getElementById("step4ContinueBtn").addEventListener("click",openStep5);
@@ -3579,6 +3580,8 @@ document.getElementById("sendParentSummaryBtn").addEventListener(
               studentEmail:String(
                 state.email||""
               ).trim(),
+              reportStudentName:compassFirstName(currentReport),
+              originalReportName:currentReport.firstName||"",
               parentSummary:currentReport.parentSummary,
               sources:currentReport.sources,
               researchedAt:currentReport.researchedAt,
@@ -3831,6 +3834,7 @@ document.getElementById("step2ContinueBtn")
 
 function start(){
 
+  if(step5State.research&&!window.confirm("Start a new Compass assessment on this device? Your current report will no longer be shown here. Save it first if you want to keep it."))return;
   state.index=0;
   state.answers={};
 
@@ -4337,14 +4341,44 @@ function compassCurrentReport(){
   const saved=step5State.research;
   return saved && saved.sections && typeof saved.parentSummary==="string" && typeof saved.receipt==="string" && Array.isArray(saved.sources) && typeof saved.researchedAt==="string" && saved.fingerprint===JSON.stringify(compassResearchEvidence()) ? saved : null;
 }
+function renderCompassName(grid,saved){
+  const card=document.createElement("article");card.className="step5-card step5-options-card";
+  const label=document.createElement("label");label.className="parent-share-field";
+  const title=document.createElement("span");title.textContent="Student’s first name";
+  const input=document.createElement("input");input.type="text";input.maxLength=60;input.value=compassFirstName(saved);input.placeholder="First name of the person completing Compass";
+  const hint=document.createElement("p");hint.textContent="Use the name of the person this report is for, even if a parent signed in.";
+  const button=document.createElement("button");button.type="button";button.className="secondary-btn";button.textContent="Confirm student name";
+  const status=document.createElement("p");status.setAttribute("role","status");
+  button.addEventListener("click",()=>{
+    const name=(input.value.trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
+    if(!name){status.textContent="Enter the student’s first name.";return;}
+    state.answers.__studentName=name;persist();renderStep5();
+  });
+  label.append(title,input);card.append(label,hint,button,status);grid.appendChild(card);
+}
+function compassReportBody(value,saved){
+  let text=compassPlainText(value);
+  const old=saved?.firstName,name=compassFirstName(saved);
+  if(old&&old!==name)text=text.split(old).join(name||"you");
+  return text;
+}
+async function saveCompassReport(){
+  const saved=compassCurrentReport();
+  if(!saved||!compassFirstName(saved))return false;
+  const answers={...state.answers,__step2:step2State,__step3:step3State,__step4:step4State,__step5:{...step5State,reportSaved:true},__paid:localStorage.getItem(PAYMENT_KEY)==="true"};
+  const response=await fetch("../api/compass/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({answers,status:"in_progress"})});
+  if(!response.ok)return false;
+  step5State.reportSaved=true;persistStep5();return true;
+}
+
 function renderCompassRecommendation(grid){
   const saved=compassCurrentReport();
   function card(label,title,body,extra=""){
     const node=document.createElement("article");node.className="step5-card "+extra;
     const tag=document.createElement("span");tag.className="card-label";tag.textContent=label;
-    const h=document.createElement("h2");h.textContent=compassPlainText(title);
+    const h=document.createElement("h2");h.textContent=compassReportBody(title,saved);
     node.append(tag,h);
-    if(body){const p=document.createElement("p");p.className="compass-report-copy";p.textContent=compassPlainText(body);node.appendChild(p);}
+    if(body){const p=document.createElement("p");p.className="compass-report-copy";p.textContent=compassReportBody(body,saved);node.appendChild(p);}
     grid.appendChild(node);return node;
   }
   if(saved){
@@ -4365,14 +4399,19 @@ function renderCompassRecommendation(grid){
       const win=window.open("","_blank");if(!win)return;
       win.opener=null;const doc=win.document;doc.title="My Compass Decision Report";
       const heading=doc.createElement("h1");heading.textContent=compassFirstName(current)?compassFirstName(current)+"’s Compass Decision Report":"My Compass Decision Report";doc.body.appendChild(heading);
-      Object.entries(current.sections).filter(([key])=>key!=="PARENT SUMMARY").forEach(([key,value])=>{const h=doc.createElement("h2"),p=doc.createElement("p");h.textContent=key;p.textContent=compassPlainText(value);p.style.whiteSpace="pre-wrap";doc.body.append(h,p);});
+      Object.entries(current.sections).filter(([key])=>key!=="PARENT SUMMARY").forEach(([key,value])=>{const h=doc.createElement("h2"),p=doc.createElement("p");h.textContent=key;p.textContent=compassReportBody(value,current);p.style.whiteSpace="pre-wrap";doc.body.append(h,p);});
       const foot=doc.createElement("p");foot.style.whiteSpace="pre-wrap";foot.textContent=compassSourceText(current)+"\n\nAI-assisted analysis and research. Educational guidance, not a guarantee.";doc.body.appendChild(foot);doc.body.style.cssText="font:15px/1.5 system-ui;max-width:800px;margin:30px auto;padding:20px";win.print();
     });
     sources.appendChild(print);
-    if(saved.languageVersion!==2){
-      const refresh=document.createElement("button");refresh.type="button";refresh.className="secondary-btn";refresh.textContent="Prepare updated report";
-      refresh.addEventListener("click",()=>{step5State.research=null;persistStep5();renderStep5();});sources.appendChild(refresh);
-    }
+    const save=document.createElement("button");save.type="button";save.className="secondary-btn";save.textContent=step5State.reportSaved?"Save changes to my report":"Save my Compass report";
+    const saveStatus=document.createElement("p");saveStatus.setAttribute("role","status");
+    save.addEventListener("click",async()=>{
+      if(!compassFirstName(saved)){saveStatus.textContent="Confirm the student’s first name above before saving.";return;}
+      save.disabled=true;
+      try{saveStatus.textContent=await saveCompassReport()?"Your report is saved to your Compass account.":"Could not save to your account. Your report is still on this device.";}
+      catch(e){saveStatus.textContent="Could not save to your account. Your report is still on this device.";}
+      finally{save.disabled=false;}
+    });sources.append(save,saveStatus);
     return;
   }
   const ready=card("YOUR COMPASS","Your recommended direction is the next step.","You do not need to have a course or college in mind. Compass will use what you have shared to help you make an informed decision.","step5-options-card");
@@ -4388,11 +4427,12 @@ function renderCompassRecommendation(grid){
   button.disabled=true;check.addEventListener("change",()=>{button.disabled=!check.checked;});
   button.addEventListener("click",async()=>{
     if(!check.checked)return;
+    if(!compassFirstName()){status.textContent="Confirm the student’s first name above before continuing.";return;}
     const evidence=compassResearchEvidence(),fingerprint=JSON.stringify(evidence);
     button.disabled=true;check.disabled=true;button.textContent="Preparing your report…";
     status.textContent="Connecting the dots. Compass is preparing your recommendation and researching suitable educational pathways.";
     try{
-      const res=await fetch("../api/compass/recommend",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({consent:true,evidence})});
+      const res=await fetch("../api/compass/recommend",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({consent:true,evidence,studentName:compassFirstName()})});
       const result=await res.json();
       if(res.status===401){
         status.textContent="Use your secure Compass link to sign in before preparing your report.";
@@ -4403,6 +4443,7 @@ function renderCompassRecommendation(grid){
       }
       if(!res.ok||!result.ok)throw Error(result.message||"Compass could not prepare your report. Please try again.");
       if(fingerprint!==JSON.stringify(compassResearchEvidence())){status.textContent="Your answers changed. Prepare a new report.";return;}
+      step5State.reportSaved=false;
       step5State.research={fingerprint,report:result.report,sections:result.sections,parentSummary:result.parentSummary,sources:result.sources,researchedAt:result.researchedAt,receipt:result.receipt,firstName:result.firstName,languageVersion:result.languageVersion};
       persistStep5();
       const answers={...state.answers,__step2:step2State,__step3:step3State,__step4:step4State,__step5:step5State,__paid:localStorage.getItem(PAYMENT_KEY)==="true"};
@@ -4422,7 +4463,11 @@ function init(){
     window.location.search
   );
 
-  if(params.get("resume")==="1"){
+  const saved=compassCurrentReport();
+  const viewButton=document.getElementById("viewSavedCompassBtn");
+  if(viewButton){viewButton.classList.toggle("hidden",!(saved&&step5State.reportSaved));viewButton.addEventListener("click",()=>openStep5());}
+  const reload=performance.getEntriesByType("navigation")[0]?.type==="reload";
+  if(params.get("resume")==="1"||(reload&&saved)){
     resumeFromSavedCompass();
   }
 
