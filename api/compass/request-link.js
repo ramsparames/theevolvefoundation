@@ -23,6 +23,8 @@ module.exports=async(req,res)=>{
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return json(res,400,{ok:false,message:"Please enter a valid email address."});
     if(!answers||typeof answers!=="object"||Array.isArray(answers)||JSON.stringify(answers).length>200000)return json(res,400,{ok:false,message:"Your Compass answers could not be saved."});
     if(!process.env.RESEND_API_KEY)return json(res,503,{ok:false,message:"Email delivery is temporarily unavailable."});
+    // The local registration marker is never stored in a verified account draft.
+    const {__needsRegistration,...accountAnswers}=answers;
     const sql=getSql();
     await ensureAccounts(sql);
     const current=currentSession(req);
@@ -34,20 +36,20 @@ module.exports=async(req,res)=>{
       let candidate=legacy.length?String(legacy[0].id):crypto.randomUUID();
       if(!legacy.length){
         await sql`INSERT INTO compass_sessions(id,email,name,data,status,magic_token_hash,magic_expires_at,created_at,updated_at)
-          VALUES(${candidate},${email},${name||null},${JSON.stringify({...answers,__compass_index:index})}::jsonb,'in_progress',NULL,NULL,now(),now())`;
+          VALUES(${candidate},${email},${name||null},${JSON.stringify({...accountAnswers,__compass_index:index})}::jsonb,'in_progress',NULL,NULL,now(),now())`;
       }
       await sql`INSERT INTO compass_account_identity(email,session_id) VALUES(${email},${candidate}) ON CONFLICT(email) DO NOTHING`;
       accounts=await sql`SELECT session_id FROM compass_account_identity WHERE email=${email}`;
     }
     const sessionId=String(accounts[0].session_id);
     // An unverified email request never replaces a returning student's saved answers.
-    if(current===sessionId&&body.recoverOnly!==true){
+    if(current===sessionId&&body.recoverOnly!==true&&body.register!==true){
       const rows=await sql`SELECT id,name,data FROM compass_sessions WHERE id=${sessionId} LIMIT 1`;
       if(rows.length){
         const info=state(await ledger(sql,rows[0]));
         const student=String(answers.__studentName||name).trim();
         if(info.jobStatus!=="running"&&(!info.studentName||info.studentName.toLowerCase()===student.toLowerCase())){
-          await sql`UPDATE compass_sessions SET data=${JSON.stringify({...answers,__compass_index:index})}::jsonb,updated_at=now()
+          await sql`UPDATE compass_sessions SET data=${JSON.stringify({...accountAnswers,__compass_index:index})}::jsonb,updated_at=now()
             WHERE id=${sessionId} AND NOT EXISTS(SELECT 1 FROM compass_research_ledger WHERE session_id=${sessionId} AND job_status='running' AND lease_until>now())`;
         }
       }
