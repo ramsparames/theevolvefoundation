@@ -72,7 +72,7 @@ module.exports=async(req,res)=>{
     if(!match) return json(res,401,{ok:false,message:"Sign in before sharing your Compass report."});
     const id=decodeURIComponent(match[1]);
     const sql=getSql();
-    const rows=await sql`SELECT id,name,email FROM compass_sessions WHERE id=${id} LIMIT 1`;
+    const rows=await sql`SELECT id,name,email,data FROM compass_sessions WHERE id=${id} LIMIT 1`;
     if(!rows.length) return json(res,401,{ok:false,message:"Sign in before sharing your Compass report."});
     const parentSummary=body.parentSummary;
     const sources=body.sources;
@@ -81,9 +81,23 @@ module.exports=async(req,res)=>{
     if(!process.env.OPENAI_API_KEY || typeof parentSummary!=="string" || !parentSummary.trim() || parentSummary.length>10000 || !Array.isArray(sources) || !sources.length || typeof researchedAt!=="string" || typeof receipt!=="string" || !/^[a-f0-9]{64}$/.test(receipt)){
       return json(res,409,{ok:false,message:"Prepare your Compass recommendation before sharing it."});
     }
-    const expected=createHmac("sha256",process.env.OPENAI_API_KEY).update(JSON.stringify([id,researchedAt,parentSummary,sources])).digest("hex");
+    const version=body.receiptVersion===2?2:1;
+    const suppliedCollege=typeof body.collegeRecommendation==="string"?body.collegeRecommendation:"";
+    if(suppliedCollege.length>16000)return json(res,400,{ok:false,message:"College recommendation is too long."});
+    const signedFields=[id,researchedAt,parentSummary,sources];
+    if(version===2)signedFields.push(suppliedCollege);
+    const expected=createHmac("sha256",process.env.OPENAI_API_KEY).update(JSON.stringify(signedFields)).digest("hex");
     if(!timingSafeEqual(Buffer.from(expected,"hex"),Buffer.from(receipt,"hex"))){
       return json(res,409,{ok:false,message:"Please prepare a fresh Compass recommendation before sharing it."});
+    }
+    let collegeRecommendation=suppliedCollege;
+    if(version===1){
+      const data=typeof rows[0].data==="string"?JSON.parse(rows[0].data):rows[0].data;
+      const stored=data?.__step5?.research;
+      if(!stored||stored.receipt!==receipt||stored.parentSummary!==parentSummary||typeof stored.sections?.["COURSES AND COLLEGES"]!=="string"){
+        return json(res,409,{ok:false,message:"Save your Compass report to your account before sharing the college recommendation."});
+      }
+      collegeRecommendation=stored.sections["COURSES AND COLLEGES"];
     }
     const studentName=(String(body.reportStudentName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
     const studentEmail=normalizeEmail(rows[0].email);
@@ -99,6 +113,12 @@ module.exports=async(req,res)=>{
     }
     if(firstName)personalSummary=personalSummary.replace(/\bthe student[’']s\b/gi,()=>firstName+"’s").replace(/\bthe student\b/gi,()=>firstName);
     personalSummary=personaliseParentLanguage(personalSummary,firstName);
+    let collegeText=plainReport(collegeRecommendation);
+    if(originalName&&originalName!==firstName){
+      const escaped=originalName.replace(/[.*+?^$()|[\]\\{}]/g,"\\$&");
+      collegeText=collegeText.replace(new RegExp("(^|[^\\p{L}\\p{M}])"+escaped+"(?=$|[^\\p{L}\\p{M}])","gu"),(_,prefix)=>prefix+(firstName||"your child"));
+    }
+    const pathwayHtml=collegeText?'<div style="margin:24px 0;padding:18px 20px;background:#e4eee7;border:1px solid #dfe4e0"><h2 style="font-size:19px;margin:0 0 12px">Recommended college pathway</h2><p style="margin:0;line-height:1.7">'+escapeHtml(collegeText).replace(/\n/g,"<br>")+'</p></div>':"";
     const summaryText=personalSummary+"\n\nResearch sources ("+researchedAt.slice(0,10)+"):\n"+sources.map((source,i)=>"["+(i+1)+"] "+plainReport(source.title)+": "+source.url).join("\n")+(note?"\n\nPersonal note:\n"+plainReport(note):"");
     if(
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
@@ -178,12 +198,13 @@ module.exports=async(req,res)=>{
         : "";
 
     const paragraphs=personalSummary.split(/\n\s*\n/).filter(Boolean);
+    let pathwayInserted=false;
     const summaryHtml=paragraphs.map(piece=>{
       const lines=piece.trim().split("\n");
       let heading="";
-      if(/^how (?:you|parents) can support/i.test(lines[0])){heading='<h2 style="font-size:19px;margin:24px 0 12px">'+escapeHtml(studentName?"How you can support "+studentName:"How you can support the next step")+'</h2>';lines.shift();}
+      if(/^how (?:you|parents) can support/i.test(lines[0])){pathwayInserted=true;heading=pathwayHtml+'<h2 style="font-size:19px;margin:24px 0 12px">'+escapeHtml(studentName?"How you can support "+studentName:"How you can support the next step")+'</h2>';lines.shift();}
       return heading+(lines.join("\n").trim()?'<p style="margin:0 0 18px;line-height:1.7">'+escapeHtml(lines.join("\n")).replace(/\n/g,"<br>")+'</p>':"");
-    }).join("")+(note?'<h2 style="font-size:18px">Personal note</h2><p>'+escapeHtml(plainReport(note))+'</p>':"");
+    }).join("")+(pathwayInserted?"":pathwayHtml)+(note?'<h2 style="font-size:18px">Personal note</h2><p>'+escapeHtml(plainReport(note))+'</p>':"");
     const researchHtml='<div style="border-top:1px solid #dfe4e0;margin-top:24px;padding-top:16px;font-size:12px;color:#66716c"><strong>Research sources ('+escapeHtml(researchedAt.slice(0,10))+')</strong><ol>'+sources.filter(source=>/^https?:\/\//i.test(source.url)).map(source=>'<li><a href="'+escapeHtml(source.url)+'">'+escapeHtml(plainReport(source.title))+'</a></li>').join("")+'</ol></div>';
 
     const html=`
