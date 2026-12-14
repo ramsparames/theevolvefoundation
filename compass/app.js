@@ -3049,6 +3049,16 @@ function replaceCompassName(text,oldName,newName){
 function compassFirstName(saved){
   return (String(state.answers.__studentName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
 }
+function personaliseParentLanguage(value,name){
+  if(!name)return value;
+  const possessive=name+"’s";
+  return String(value||"")
+    .replace(/(^|[.!?]\s+|\n\s*)Their (?=(?:mathematics|academic|school|biology|computer science|physics|chemistry|results|grades|marks|interests|strengths|experience|experiences|project|projects|performance|stated wish|interest|ability|curiosity|preferences)\b)/g,(_,prefix)=>prefix+possessive+" ")
+    .replace(/(^|[.!?]\s+|\n\s*)They (have|are|enjoy|want|need|show|prefer|like|hope|plan|bring|demonstrate|appear|seem|can|could|should|would|may|might|will|also enjoy|also have)\b/g,(_,prefix,verb)=>prefix+name+" "+({have:"has",are:"is",enjoy:"enjoys",want:"wants",need:"needs",show:"shows",prefer:"prefers",like:"likes",hope:"hopes",plan:"plans",bring:"brings",demonstrate:"demonstrates",appear:"appears",seem:"seems","also enjoy":"also enjoys","also have":"also has"}[verb]||verb))
+    .replace(/\band they have (gone beyond classroom work|built|completed|developed|shown|demonstrated|worked on|participated|already)\b/g,(_,tail)=>"and "+name+" has "+tail)
+    .replace(/\bthey (would|could|should|may|might|can) (enjoy|benefit|prefer|find|explore|consider|plan actively|need|choose)\b/g,(_,modal,verb)=>name+" "+modal+" "+verb)
+    .replace(/\b([Hh]elp|[Ee]ncourage|[Ss]upport) them (check|explore|understand|compare|prepare|apply|speak|visit|verify|decide|identify|research|build|develop|find|learn)\b/g,(_,verb,action)=>verb+" "+name+" "+action);
+}
 function compassParentText(saved){
   let value=compassPlainText(saved.parentSummary);
   const name=compassFirstName(saved);
@@ -3056,7 +3066,7 @@ function compassParentText(saved){
   if(name){
     value=value.replace(/\bthe student[’']s\b/gi,()=>name+"’s").replace(/\bthe student\b/gi,()=>name);
   }
-  return value;
+  return personaliseParentLanguage(value,name);
 }
 
 function compassSourceText(saved){
