@@ -168,6 +168,7 @@ function show(view){
     document.getElementById("authHeading").textContent=state.recoverOnly?"Sign in to My Compass":register?(name?name+", let’s take the next step.":"Continue with Compass"):"Save your Compass progress";
     document.getElementById("authIntro").textContent=state.recoverOnly?"Enter the email you registered with to access your saved assessment and reports.":register?"Enter your email address so you can save your progress and access your personalised Compass report later.":"Enter your email to save your progress. You can recover it later using a secure sign-in link.";
     document.getElementById("authBenefits").hidden=true;
+    document.getElementById("authEyebrow").textContent=state.recoverOnly?"MY COMPASS":register?"YOUR COMPASS JOURNEY":"SAVE YOUR COMPASS";
     document.getElementById("authSubmit").textContent=register?"Continue with Compass →":state.recoverOnly?"Send my sign-in link →":"Save and continue →";
     document.getElementById("authStatus").textContent="";
     document.getElementById("saveStudentNameField").classList.toggle("hidden",Boolean(name)||Boolean(state.recoverOnly));
@@ -3609,7 +3610,9 @@ function normalizeCompassName(value){
   return /^[\p{L}\p{M}][\p{L}\p{M}'’-]{0,59}$/u.test(name)?name:"";
 }
 
+let compassStarting=false;
 async function start(){
+  if(compassStarting)return;
   const input=document.getElementById("welcomeStudentName");
   const name=normalizeCompassName(input.value);
   const error=document.getElementById("welcomeNameError");
@@ -3618,7 +3621,8 @@ async function start(){
 
   if((step5State.research||state.answers.__studentName)&&!window.confirm("Start a new assessment on this device? The unfinished answers on this device will be replaced. Any reports already saved to your account remain available."))return;
   // Close the previous browser session before starting a different student.
-  try{const r=await fetch("../api/compass/sign-out",{method:"POST"});if(!r.ok)throw Error("Could not switch student.");}catch(e){error.textContent="Could not start a separate session. Please try again.";return;}
+  compassStarting=true;
+  try{const r=await fetch("../api/compass/sign-out",{method:"POST"});if(!r.ok)throw Error("Could not switch student.");}catch(e){error.textContent="Could not start a separate session. Please try again.";return;}finally{compassStarting=false;}
   compassArchiveSelection=null;state.recoverOnly=false;state.authPurpose="";state.email="";
   state.index=0;
   state.answers={__studentName:name,__needsRegistration:true};
@@ -4234,6 +4238,7 @@ function compassHistoryPanel(container,{welcome=false,reportMenu=false}={}){
         open.addEventListener("click",()=>{if(running||data.hasDraft)restoreCompassAccount();else if(reports.length)compassViewArchived(reports[reports.length-1]);});
         const signOut=document.createElement("button");signOut.type="button";signOut.className="secondary-btn";signOut.textContent="Sign out";signOut.addEventListener("click",signOutCompass);
         panel.append(heading,copy,open,signOut);
+        document.getElementById("viewSavedCompassBtn").classList.add("hidden");
         document.getElementById("compassLocalResume").hidden=true;
         document.querySelector(".compass-entry-new").hidden=true;
         document.querySelector(".compass-entry-returning").hidden=true;
