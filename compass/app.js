@@ -3072,9 +3072,12 @@ function compassParentText(saved){
 function compassSourceText(saved){
   return "Research sources ("+saved.researchedAt.slice(0,10)+"):\n"+saved.sources.map((source,i)=>"["+(i+1)+"] "+compassPlainText(source.title)+": "+source.url).join("\n");
 }
+function compassParentCollegeText(saved){
+  return compassReportBody(saved?.sections?.["COURSES AND COLLEGES"]||"",saved);
+}
 function buildParentSummary(){
   const saved=compassCurrentReport();
-  return saved ? compassParentText(saved)+"\n\n"+compassSourceText(saved)+"\n\nPrepared by Compass using student evidence and AI-assisted research. Educational guidance, not a guarantee." : "";
+  return saved ? compassParentText(saved)+"\n\nRecommended college pathway\n"+compassParentCollegeText(saved)+"\n\n"+compassSourceText(saved)+"\n\nPrepared by Compass using student evidence and AI-assisted research. Educational guidance, not a guarantee." : "";
 }
 function renderParentPreview(saved){
   const node=document.getElementById("parentSummaryText");node.replaceChildren();if(!saved)return;
@@ -3083,17 +3086,23 @@ function renderParentPreview(saved){
   const title=document.createElement("h2");title.textContent=name?name+"’s Compass Decision Report":"Compass Decision Report";
   node.append(tag,title);
   const body=compassParentText(saved);
+  const collegeText=compassParentCollegeText(saved);
+  let pathwayAdded=false;
+  function addPathway(){if(pathwayAdded||!collegeText)return;pathwayAdded=true;const h=document.createElement("h3");h.textContent="Recommended college pathway";const p=document.createElement("p");p.textContent=collegeText;node.append(h,p);}
   const pieces=body.split(/\n\s*\n/).filter(Boolean);
   let support=false;
   pieces.forEach((piece,i)=>{
     const lines=piece.trim().split("\n");
     if(/^how (?:you|parents) can support/i.test(lines[0])){
+      addPathway();
       const h=document.createElement("h3");h.textContent=name?"How you can support "+name:"How you can support the next step";node.appendChild(h);support=true;lines.shift();
     }else if(!support&&i===pieces.length-1&&pieces.length>1&&/^(?:over the next|parents can|you can|encourage|help |support |in the next|during the next)/i.test(piece)){
+      addPathway();
       const h=document.createElement("h3");h.textContent=name?"How you can support "+name:"How you can support the next step";node.appendChild(h);support=true;
     }
     if(lines.join("\n").trim()){const p=document.createElement("p");p.textContent=lines.join("\n");node.appendChild(p);}
   });
+  addPathway();
   if(!support){const h=document.createElement("h3");h.textContent=name?"How you can support "+name:"How you can support the next step";const p=document.createElement("p");p.textContent="Discuss the recommendation together, help verify course requirements and costs, and encourage practical experience before making a final choice.";node.append(h,p);}
   const details=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Research sources and methodology";details.appendChild(summary);const list=document.createElement("ol");
   saved.sources.forEach(source=>{if(!/^https?:\/\//i.test(source.url))return;const li=document.createElement("li"),link=document.createElement("a");link.href=source.url;link.textContent=compassPlainText(source.title);link.target="_blank";link.rel="noopener noreferrer";li.appendChild(link);list.appendChild(li);});
@@ -3275,6 +3284,8 @@ document.getElementById("sendParentSummaryBtn").addEventListener(
               reportStudentName:compassFirstName(currentReport),
               originalReportName:currentReport.firstName||"",
               parentSummary:currentReport.parentSummary,
+              collegeRecommendation:currentReport.sections["COURSES AND COLLEGES"],
+              receiptVersion:currentReport.receiptVersion||1,
               sources:currentReport.sources,
               researchedAt:currentReport.researchedAt,
               receipt:currentReport.receipt,
@@ -4129,7 +4140,7 @@ function renderCompassRecommendation(grid){
       if(!res.ok||!result.ok)throw Error(result.message||"Compass could not prepare your report. Please try again.");
       if(fingerprint!==JSON.stringify(compassResearchEvidence())){status.textContent="Your answers changed. Prepare a new report.";return;}
       step5State.reportSaved=false;
-      step5State.research={fingerprint,report:result.report,sections:result.sections,parentSummary:result.parentSummary,sources:result.sources,researchedAt:result.researchedAt,receipt:result.receipt,firstName:result.firstName,languageVersion:result.languageVersion};
+      step5State.research={fingerprint,report:result.report,sections:result.sections,parentSummary:result.parentSummary,sources:result.sources,researchedAt:result.researchedAt,receipt:result.receipt,firstName:result.firstName,languageVersion:result.languageVersion,receiptVersion:result.receiptVersion};
       persistStep5();
       const answers={...state.answers,__step2:step2State,__step3:step3State,__step4:step4State,__step5:step5State,__paid:localStorage.getItem(PAYMENT_KEY)==="true"};
       let synced=false;try{const save=await fetch("../api/compass/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({answers,status:"in_progress"})});synced=save.ok;}catch(e){}
