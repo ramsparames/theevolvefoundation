@@ -24,7 +24,7 @@ module.exports=async(req,res)=>{
     const rows=await sql`SELECT id,name FROM compass_sessions WHERE id=${id} LIMIT 1`;
     if(!rows.length) return json(res,401,{ok:false,message:"Sign in before requesting Compass research."});
     const body=await parseBody(req);
-    const firstName=reportName(body.studentName||rows[0].name);
+    const firstName=reportName(body.studentName);
     if(body.consent!==true || !body.evidence || typeof body.evidence!=="object") return json(res,400,{ok:false,message:"Evidence and consent are required."});
     const evidence=JSON.stringify(body.evidence);
     if(evidence.length>16000) return json(res,400,{ok:false,message:"Please shorten your evidence."});
