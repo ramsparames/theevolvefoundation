@@ -3042,7 +3042,7 @@ function compassPlainText(value){
     }).join("").replace(/^[ \t]*#{1,6}\s+/gm,"").trim();
 }
 function replaceCompassName(text,oldName,newName){
-  const escaped=oldName.replace(/[.*+?^$()|[\]\\{}]/g,"\\function compassFirstName(saved){");
+  const escaped=oldName.replace(/[.*+?^$()|[\]\\{}]/g,"\\$&");
   return text.replace(new RegExp("(^|[^\\p{L}\\p{M}])"+escaped+"(?=$|[^\\p{L}\\p{M}])","gu"),(_,prefix)=>prefix+newName);
 }
 
