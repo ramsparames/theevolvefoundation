@@ -1207,3 +1207,14 @@ h1,h2,strong{font-family:var(--serif);font-weight:500}
 .compass-parent-note textarea,#compassAcademicContext textarea{min-height:80px}
 #compassAcademicContext .parent-share-field{margin-top:14px}
 @media(max-width:680px){.step5-card .primary-btn{width:100%}}
+
+/* Parent-facing report, separate from delivery controls. */
+.compass-parent-preview{background:#fbfaf7;border:1px solid var(--line);padding:clamp(20px,4vw,40px);margin:24px 0;overflow-wrap:anywhere}
+.compass-parent-preview .eyebrow{font-size:11px;letter-spacing:.14em;color:#66736c;margin:0 0 12px}
+.compass-parent-preview h2{font-size:clamp(27px,3vw,38px);margin:0 0 24px;line-height:1.15}
+.compass-parent-preview p{font-size:16px;line-height:1.7;color:#46534d;margin:0 0 18px;white-space:pre-line}
+.compass-parent-preview h3{font-size:20px;margin:24px 0 12px}
+.compass-parent-preview details{border-top:1px solid var(--line);padding-top:16px;margin-top:24px;font-size:13px;line-height:1.6}
+.compass-parent-preview details summary{cursor:pointer;color:#56625c}
+.compass-parent-preview details p{font-size:12px;margin-top:12px}
+.compass-parent-delivery{grid-template-columns:minmax(0,1fr);max-width:520px}
