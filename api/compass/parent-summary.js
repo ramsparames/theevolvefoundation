@@ -27,6 +27,23 @@ function personaliseParentLanguage(value,name){
     .replace(/\bthey (would|could|should|may|might|can) (enjoy|benefit|prefer|find|explore|consider|plan actively|need|choose)\b/g,(_,modal,verb)=>name+" "+modal+" "+verb)
     .replace(/\b([Hh]elp|[Ee]ncourage|[Ss]upport) them (check|explore|understand|compare|prepare|apply|speak|visit|verify|decide|identify|research|build|develop|find|learn)\b/g,(_,verb,action)=>verb+" "+name+" "+action);
 }
+function personaliseCollegePathway(text,name){
+  if(!name)return text;
+  const possessive=name+"’s";
+  return String(text||"").split(/(https?:\/\/[^\s]+)/gi).map(segment=>{
+    if(/^https?:\/\//i.test(segment))return segment;
+    return segment
+      .replace(/\byour family[’']s budget\b/gi,"the family’s budget")
+      .replace(/\byourself\b/gi,()=>name)
+      .replace(/\byou[’']re\b/gi,()=>name+" is")
+      .replace(/\byou[’']ve\b/gi,()=>name+" has")
+      .replace(/\byou[’']ll\b/gi,()=>name+" will")
+      .replace(/\byou[’']d\b/gi,()=>name+" would")
+      .replace(/\byou (are|have|need|want|prefer|meet|qualify|receive|secure|choose|apply|plan|know|enjoy|do)\b/gi,(_,verb)=>name+" "+({are:"is",have:"has",need:"needs",want:"wants",prefer:"prefers",meet:"meets",qualify:"qualifies",receive:"receives",secure:"secures",choose:"chooses",apply:"applies",plan:"plans",know:"knows",enjoy:"enjoys",do:"does"}[verb.toLowerCase()]))
+      .replace(/\byour\b/gi,()=>possessive)
+      .replace(/\byou\b/gi,()=>name);
+  }).join("");
+}
 function escapeHtml(value){
   return String(value||"")
     .replace(/&/g,"&amp;")
@@ -118,6 +135,7 @@ module.exports=async(req,res)=>{
       const escaped=originalName.replace(/[.*+?^$()|[\]\\{}]/g,"\\$&");
       collegeText=collegeText.replace(new RegExp("(^|[^\\p{L}\\p{M}])"+escaped+"(?=$|[^\\p{L}\\p{M}])","gu"),(_,prefix)=>prefix+(firstName||"your child"));
     }
+    collegeText=personaliseCollegePathway(collegeText,firstName);
     const pathwayHtml=collegeText?'<div style="margin:24px 0;padding:18px 20px;background:#e4eee7;border:1px solid #dfe4e0"><h2 style="font-size:19px;margin:0 0 12px">Recommended college pathway</h2><p style="margin:0;line-height:1.7">'+escapeHtml(collegeText).replace(/\n/g,"<br>")+'</p></div>':"";
     const summaryText=personalSummary+"\n\nResearch sources ("+researchedAt.slice(0,10)+"):\n"+sources.map((source,i)=>"["+(i+1)+"] "+plainReport(source.title)+": "+source.url).join("\n")+(note?"\n\nPersonal note:\n"+plainReport(note):"");
     if(
