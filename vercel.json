@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/compass/recommend.js": {
+      "maxDuration": 210
+    }
+  }
+}
