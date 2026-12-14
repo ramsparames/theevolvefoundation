@@ -103,7 +103,7 @@
         <h1>Want to continue later?</h1>
         <p>Enter your email and we'll send you a secure link to continue your Compass. No password to remember.</p>
         <form id="authForm">
-          <label for="nameInput">Your name <span>(optional)</span></label>
+          <label for="nameInput">Student’s name <span>(optional)</span></label>
           <input id="nameInput" name="name" autocomplete="name" maxlength="120">
           <label for="emailInput">Email</label>
           <input id="emailInput" name="email" type="email" autocomplete="email" required>
@@ -333,16 +333,14 @@
           <button id="copyParentSummaryBtn" class="secondary-btn" type="button">Copy summary</button>
         </div>
 
-        <div class="parent-share-grid">
+        <div id="parentSummaryText" class="compass-parent-preview"></div>
+        <div class="parent-share-grid compass-parent-delivery">
           <label class="parent-share-field">
             <span>Parent's email</span>
             <input id="parentEmailInput" type="email" autocomplete="email" maxlength="254" placeholder="parent@example.com">
           </label>
 
-          <label class="parent-share-field parent-share-summary">
-            <span>My Compass recommendation</span>
-            <textarea id="parentSummaryText" rows="13" readonly></textarea>
-          </label>
+
         </div>
 
         <label class="parent-share-field compass-parent-note"><span>Personal note (optional)</span><textarea id="compassParentNote" rows="3" maxlength="1000" placeholder="Anything else you want your parent to know"></textarea></label>
