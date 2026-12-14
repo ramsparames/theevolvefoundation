@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../v2.css">
-<link rel="stylesheet" href="app.css?v=4504533">
+<link rel="stylesheet" href="app.css?v=founding1">
 </head>
 <body class="compass-app">
 <header class="compass-header">
@@ -36,7 +36,7 @@
         <div class="compass-entry-new"><h2>New to Compass?</h2>
         <div class="compass-welcome-name"><label for="welcomeStudentName">Student’s first name</label><input id="welcomeStudentName" type="text" autocomplete="given-name" maxlength="60" placeholder="Enter first name" aria-describedby="welcomeNameHint welcomeNameError" required><p id="welcomeNameHint" class="microcopy">We’ll use this to personalise your Compass experience.</p><p id="welcomeNameError" class="form-error" role="alert"></p></div>
         <button id="startBtn" class="primary-btn">Start Compass <span>→</span></button>
-        <p class="microcopy">Start with the free five-question Know Me section. No registration required to get started.</p></div>
+        <p class="microcopy">Start with the free five-question Know Me section. No registration required to get started.</p><p class="compass-entry-price">Full Compass experience: <strong>₹999</strong>, one time. <a href="sample-report.html" target="_blank" rel="noopener noreferrer">View sample report ↗</a></p></div>
         <div class="compass-entry-returning"><h2>Already registered?</h2><p>Access your saved assessment, recommendations and reports.</p><button id="compassSignInBtn" type="button" class="secondary-btn">Sign in to My Compass →</button></div>
       </div>
       <div class="journey-card">
@@ -134,17 +134,30 @@
   </section>
 
   <section id="paymentView" class="app-view">
-    <div class="app-container auth-container">
-      <div class="auth-card centered">
+    <div class="app-container compass-checkout">
+      <div class="compass-checkout-intro">
         <p class="eyebrow">YOUR COMPASS · NEXT STEP</p>
-        <h1>Now let's turn that reflection into a decision.</h1>
-        <p>You have started with yourself. The full Compass helps you define what you are actually deciding, explore your options and work out what you still need to know.</p>
-        <div class="preview-note">
-          <strong>Compass Founding Edition · ₹999</strong>
-          <span>One time access to the full Compass experience. No subscription.</span>
-        </div>
+        <h1>Turn your reflection into a decision.</h1>
+        <p class="lede">You've started to understand yourself. Now connect what matters to you with real educational options and a practical plan.</p>
+        <p>Share your recommendation with your parents, discuss your choices together and revisit your Compass if your circumstances change.</p>
+        <a class="secondary-btn" href="sample-report.html" target="_blank" rel="noopener noreferrer">View sample student and parent reports ↗</a>
+      </div>
+      <div class="auth-card compass-offer">
+        <p class="eyebrow">COMPASS · FOUNDING EDITION</p>
+        <h2 class="compass-offer-price">₹999</h2>
+        <p class="compass-price-caption">One-time payment. No subscription.</p>
+        <ul class="compass-offer-list">
+          <li>Personalised career and degree recommendation</li>
+          <li>Researched courses and colleges that fit your circumstances</li>
+          <li>A realistic alternative pathway</li>
+          <li>7, 30 and 90-day action plan</li>
+          <li>Dedicated parent decision report</li>
+          <li>Downloadable report and saved report access</li>
+          <li>One complimentary reassessment within 90 days of your first report</li>
+        </ul>
         <button id="paymentBtn" class="primary-btn" type="button">Continue with Compass <span>→</span></button>
-        <p class="microcopy">Payment will be connected here when Compass is ready for launch.</p>
+        <p class="microcopy compass-preview-disclosure">Preview mode: no payment will be collected. The ₹999 purchase will be enabled when checkout is connected.</p>
+        <p class="microcopy">Compass uses AI-assisted research and analysis. It is educational guidance, not a guarantee of admission or employment.</p>
       </div>
     </div>
   </section>
