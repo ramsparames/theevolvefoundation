@@ -2,7 +2,6 @@
   "name": "theevolvefoundation-compass-slice-1",
   "private": true,
   "dependencies": {
-    "@neondatabase/serverless": "latest",
-    "@vercel/functions": "3.9.9"
+    "@neondatabase/serverless": "latest"
   }
 }
