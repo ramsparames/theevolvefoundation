@@ -77,7 +77,11 @@ module.exports=async(req,res)=>{
     sql=getSql();
     const rows=await sql`SELECT id,name,data FROM compass_sessions WHERE id=${id} LIMIT 1`;
     if(!rows.length) return json(res,401,{ok:false,message:"Sign in before requesting Compass research."});
-    if(req.method==="GET")return json(res,200,state(await ledger(sql,rows[0])));
+    if(req.method==="GET"){
+      const data=typeof rows[0].data==="string"?JSON.parse(rows[0].data):rows[0].data||{};
+      const draftStudentName=reportName(data.__studentName);
+      return json(res,200,{...state(await ledger(sql,rows[0])),draftStudentName,hasDraft:Boolean(draftStudentName)});
+    }
     const body=await parseBody(req);
     const firstName=reportName(body.studentName);
     if(!firstName)return json(res,400,{ok:false,message:"The student’s first name is required."});
