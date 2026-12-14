@@ -37,7 +37,7 @@ module.exports=async(req,res)=>{
     const response=await fetch("https://api.openai.com/v1/responses",{
       method:"POST",
       headers:{Authorization:"Bearer "+process.env.OPENAI_API_KEY,"Content-Type":"application/json"},
-      signal:AbortSignal.timeout(55000),
+      signal:AbortSignal.timeout(180000),
       body:JSON.stringify({
         model:process.env.COMPASS_AI_MODEL||"gpt-5-mini",store:false,
         tools:[{type:"web_search"}],tool_choice:"required",max_output_tokens:4500,
@@ -75,6 +75,7 @@ module.exports=async(req,res)=>{
     return json(res,200,{ok:true,report:HEADINGS.map(key=>"## "+key+"\n"+sections[key]).join("\n\n"),sections,parentSummary,sources,researchedAt,receipt,firstName,languageVersion:2,receiptVersion:2});
   }catch(error){
     console.error("Compass research failed",error.name);
-    return json(res,500,{ok:false,message:"Unable to complete research right now."});
+    if(error.name==="TimeoutError"||error.name==="AbortError")return json(res,504,{ok:false,code:"RESEARCH_TIMEOUT",message:"Compass research took longer than expected. Your answers are unchanged. Please select Discover my direction to try again."});
+    return json(res,500,{ok:false,message:"Unable to complete research right now. Your answers are unchanged. Please try again."});
   }
 };
