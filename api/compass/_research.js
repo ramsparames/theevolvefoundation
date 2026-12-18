@@ -45,7 +45,7 @@ async function ledger(sql,session){
   const legacy=validLegacy(id,data?.__step5?.research);
   const student=String(legacy?.firstName||"").trim();
   const reports=legacy?[legacy]:[];
-  const initialLimit=previewEnabled()?2:reports.length;
+  const initialLimit=reports.length;
   const grantKind=previewEnabled()?"preview":"legacy";
   const completed=legacy?new Date(legacy.researchedAt).toISOString():null;
   await sql`INSERT INTO compass_research_ledger(session_id,student_name,report_limit,grant_kind,reports,first_completed_at,expires_at)
@@ -56,15 +56,15 @@ async function ledger(sql,session){
     report_limit=greatest(report_limit,1),updated_at=now()
     WHERE session_id=${id} AND jsonb_array_length(reports)=0 AND (job_status<>'running' OR lease_until<=now())
       AND (student_name='' OR lower(student_name)=lower(${student}))`;
-  if(previewEnabled())await sql`UPDATE compass_research_ledger SET report_limit=2,grant_kind='preview' WHERE session_id=${id} AND grant_kind='legacy'`;
   const rows=await sql`SELECT * FROM compass_research_ledger WHERE session_id=${id}`;
   return rows[0];
 }
+function paidAccess(row){return row.grant_kind==="purchase"||(previewEnabled()&&row.grant_kind==="test_purchase");}
 function state(row){
   const reports=readJson(row.reports,[]);
   const active=row.job_status==="running"&&Date.parse(row.lease_until)>Date.now();
   const expired=Boolean(row.expires_at&&Date.parse(row.expires_at)<=Date.now());
-  return {ok:true,studentName:row.student_name,reports,remaining:expired||(!previewEnabled()&&row.grant_kind!=="purchase")?0:Math.max(0,row.report_limit-reports.length),reportLimit:row.report_limit,expiresAt:row.expires_at,jobStatus:active?"running":row.job_status==="running"?"interrupted":row.job_status,jobFingerprint:active?row.job_fingerprint:null,preview:previewEnabled()};
+  return {ok:true,studentName:row.student_name,reports,remaining:expired||!paidAccess(row)?0:Math.max(0,row.report_limit-reports.length),reportLimit:row.report_limit,expiresAt:row.expires_at,jobStatus:active?"running":row.job_status==="running"?"interrupted":row.job_status,jobFingerprint:active?row.job_fingerprint:null,preview:previewEnabled()};
 }
 async function claim(sql,session,studentName,evidence){
   const row=await ledger(sql,session);
@@ -82,7 +82,7 @@ async function claim(sql,session,studentName,evidence){
     attempt_window=CASE WHEN attempt_window<now()-interval '1 hour' THEN now() ELSE attempt_window END,updated_at=now()
     WHERE session_id=${id} AND (student_name='' OR lower(student_name)=lower(${studentName}))
     AND (job_status<>'running' OR lease_until<=now())
-    AND jsonb_array_length(reports)<report_limit AND (expires_at IS NULL OR expires_at>now()) AND (grant_kind='purchase' OR ${previewEnabled()})
+    AND jsonb_array_length(reports)<report_limit AND (expires_at IS NULL OR expires_at>now()) AND (grant_kind='purchase' OR (grant_kind='test_purchase' AND ${previewEnabled()}))
     AND (attempt_window<now()-interval '1 hour' OR attempts<6)
     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(reports) r WHERE r->>'evidenceHash'=${hash})
     RETURNING job_id`;
@@ -104,4 +104,4 @@ async function fail(sql,job){
   await sql`UPDATE compass_research_ledger SET job_status='failed',lease_until=NULL,updated_at=now()
     WHERE session_id=${job.id} AND job_id=${job.jobId} AND job_status='running'`;
 }
-module.exports={ledger,state,claim,complete,fail,fingerprint,validLegacy};
+module.exports={ledger,state,claim,complete,fail,fingerprint,validLegacy,paidAccess};

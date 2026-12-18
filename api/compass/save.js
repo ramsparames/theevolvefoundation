@@ -1,5 +1,5 @@
 const {getSql,json,parseBody}=require("./_lib");
-const {ledger,state}=require("./_research");
+const {ledger,state,paidAccess}=require("./_research");
 function sessionId(req){const m=(req.headers.cookie||"").match(/(?:^|;\s*)compass_session=([^;]+)/);return m?decodeURIComponent(m[1]):null;}
 module.exports=async(req,res)=>{
   if(req.method!=="POST")return json(res,405,{ok:false,message:"Method not allowed."});
@@ -10,7 +10,9 @@ module.exports=async(req,res)=>{
     const sql=getSql();
     const rows=await sql`SELECT id,name,data FROM compass_sessions WHERE id=${id} LIMIT 1`;
     if(!rows.length)return json(res,401,{ok:false,message:"Please sign in to save Compass."});
-    const info=state(await ledger(sql,rows[0]));
+    const entry=await ledger(sql,rows[0]);
+    const info=state(entry);
+    body.answers.__paid=paidAccess(entry);
     const student=String(body.answers.__studentName||"").trim().toLowerCase();
     if(info.studentName&&info.studentName.toLowerCase()!==student)return json(res,409,{ok:false,message:"This account is linked to another student."});
     const updated=await sql`UPDATE compass_sessions SET data=${JSON.stringify(body.answers)}::jsonb,status='in_progress',updated_at=NOW()

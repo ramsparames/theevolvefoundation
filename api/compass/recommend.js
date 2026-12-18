@@ -94,7 +94,7 @@ module.exports=async(req,res)=>{
     stage="claim";
     job=await claim(sql,rows[0],firstName,body.evidence);
     if(!job.jobId)return json(res,job.status,job.body);
-    const draft={...body.answers,__studentName:firstName,__step5:{reviewed:true,reportSaved:false,pendingJobId:job.jobId}};
+    const draft={...body.answers,__paid:true,__studentName:firstName,__step5:{reviewed:true,reportSaved:false,pendingJobId:job.jobId}};
     stage="save-draft";
     await sql`UPDATE compass_sessions SET data=${JSON.stringify(draft)}::jsonb,status='in_progress',updated_at=NOW() WHERE id=${id}`;
     stage="research";

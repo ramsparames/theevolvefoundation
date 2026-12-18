@@ -39,7 +39,6 @@ const QUESTIONS = [
 ];
 
 const KEY = "evolveCompassSlice1";
-const PAYMENT_TEST_MODE = true;
 
 const STEP2_KEY = "evolveCompassStep2";
 const STEP3_KEY = "evolveCompassStep3";
@@ -3406,36 +3405,68 @@ async function compassVerifiedAccount(){
   const payload=await res.json();const account=payload.session;
   const name=normalizeCompassName(account?.data?.__studentName||account?.name);
   if(!payload.ok||!name||name.toLowerCase()!==compassFirstName().toLowerCase())return false;
-  compassAccountStudent=name;state.email=account.email||"";return true;
+  compassAccountStudent=name;state.email=account.email||"";
+  if(account.data?.__paid===true)localStorage.setItem(PAYMENT_KEY,"true");else localStorage.removeItem(PAYMENT_KEY);
+  return true;
 }
 async function continueAfterReflection(){
   const button=document.getElementById("continueBtn");button.disabled=true;
   try{if(await compassVerifiedAccount()){if(localStorage.getItem(PAYMENT_KEY)==="true"){step2State=step2SavedState();show("step2");renderStep2();}else show("payment");}else{state.recoverOnly=false;state.authPurpose="register";state.saveReturnView="payment";show("auth");}}catch(e){window.alert(e.message);}finally{button.disabled=false;}
 }
-async function openPaidCompass(){
-  const button=document.getElementById("paymentBtn");button.disabled=true;
-  try{if(!await compassVerifiedAccount()){state.recoverOnly=false;state.authPurpose="register";state.saveReturnView="payment";show("auth");return;}}catch(e){window.alert(e.message);return;}finally{button.disabled=false;}
-
-  if(PAYMENT_TEST_MODE){
-
-    localStorage.setItem(
-      PAYMENT_KEY,
-      "true"
-    );
-
-    step2State=step2SavedState();
-
-    show("step2");
-    renderStep2();
-
-    return;
-
-  }
-
-  show("payment");
-
+async function compassPayment(action,fields={}){
+  const response=await fetch("../api/compass/payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...fields})});
+  const result=await response.json();
+  if(!response.ok||!result.ok)throw Error(result.message||"Checkout could not be completed.");
+  return result;
 }
-
+function compassUnlock(){
+  localStorage.setItem(PAYMENT_KEY,"true");
+  step2State=step2SavedState();show("step2");renderStep2();
+}
+function loadRazorpay(){
+  if(window.Razorpay)return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src="https://checkout.razorpay.com/v1/checkout.js";script.onload=resolve;
+    script.onerror=()=>{script.remove();reject(Error("Could not load Razorpay. Check your connection and try again."));};
+    document.head.appendChild(script);
+  });
+}
+async function openPaidCompass(recoverOnly=false){
+  const button=document.getElementById("paymentBtn"),check=document.getElementById("paymentCheckBtn"),status=document.getElementById("paymentStatus");
+  if(button.disabled)return;
+  button.disabled=true;check.disabled=true;status.textContent="Checking your Compass account…";
+  let checkoutOpen=false;
+  const release=()=>{button.disabled=false;check.disabled=false;};
+  try{
+    if(!await compassVerifiedAccount()){state.recoverOnly=false;state.authPurpose="register";state.saveReturnView="payment";show("auth");return;}
+    if(localStorage.getItem(PAYMENT_KEY)==="true"){compassUnlock();return;}
+    const result=await compassPayment(recoverOnly===true?"recover":"create");
+    if(result.paid){compassUnlock();return;}
+    if(result.pending||recoverOnly===true){status.textContent=result.message||"No confirmed payment found yet. You can retry checkout.";return;}
+    await loadRazorpay();
+    const checkout=new window.Razorpay({
+      key:result.key,order_id:result.orderId,amount:result.amount,currency:result.currency,
+      name:"The Evolve Foundation",description:"Compass · Full assessment (test payment)",
+      prefill:{name:compassFirstName(),email:state.email},theme:{color:"#285b4a"},
+      handler:async payment=>{
+        status.textContent="Verifying your test payment…";
+        try{
+          const verified=await compassPayment("verify",payment);
+          if(verified.paid)compassUnlock();
+          else status.textContent=verified.message||"Payment is pending. Check payment status shortly.";
+        }catch(e){status.textContent=e.message+" Use Check payment status to recover."; }
+        finally{release();}
+      },
+      modal:{ondismiss:()=>{status.textContent="Checkout closed. If you paid, use Check payment status.";release();}}
+    });
+    checkout.on("payment.failed",()=>{status.textContent="Payment was not completed. Retry in checkout or close it to check your status.";});
+    status.textContent="Complete the test payment in Razorpay.";
+    checkout.open();checkoutOpen=true;
+  }catch(e){status.textContent=e.message;}
+  finally{if(!checkoutOpen)release();}
+}
+document.getElementById("paymentCheckBtn").addEventListener("click",()=>openPaidCompass(true));
 
 document.getElementById("paymentBtn")
   .addEventListener(
@@ -3869,7 +3900,10 @@ document.getElementById("authForm")
    INITIALISE
    ------------------------------------------------------- */
 
-function resumeFromSavedCompass(){
+async function resumeFromSavedCompass(){
+  // Local storage is a draft cache, not proof of payment.
+  localStorage.removeItem(PAYMENT_KEY);delete state.answers.__paid;
+  try{await compassVerifiedAccount();}catch(e){/* free reflection remains available */}
   const preferredView=state.answers.__compass_view||localStorage.getItem(VIEW_KEY);
   if(Number.isInteger(Number(state.answers.__compass_index)))state.index=Math.max(0,Math.min(Number(state.answers.__compass_index),QUESTIONS.length-1));
   delete state.answers.__compass_view;delete state.answers.__compass_index;
@@ -4002,20 +4036,6 @@ function resumeFromSavedCompass(){
   }
 
 
-  if(state.answers.__paid===false){localStorage.removeItem(PAYMENT_KEY);delete state.answers.__paid;}
-
-  if(state.answers.__paid){
-
-    localStorage.setItem(
-      PAYMENT_KEY,
-      "true"
-    );
-
-    delete state.answers.__paid;
-
-    persist();
-
-  }
 
   persist();
   if(state.answers.__needsRegistration===true&&preferredView&&preferredView!=="question"&&preferredView!=="reflection"){
@@ -4023,7 +4043,10 @@ function resumeFromSavedCompass(){
   }
   if(preferredView==="question"){show("question");renderQuestion();document.getElementById("saveBtn").hidden=false;return;}
   if(preferredView==="reflection"){buildReflection();show("reflection");return;}
-  if(preferredView==="payment"){show("payment");return;}
+  if(preferredView==="payment"){if(localStorage.getItem(PAYMENT_KEY)==="true")compassUnlock();else show("payment");return;}
+  if(["step2","step2Summary","step3","step3Summary","step4","step4Summary","step5"].includes(preferredView)&&localStorage.getItem(PAYMENT_KEY)!=="true"){
+    show("payment");return;
+  }
   if(localStorage.getItem(PAYMENT_KEY)==="true"){
     if(preferredView==="step2"){show("step2");renderStep2();return;}
     if(preferredView==="step2Summary"){buildStep2Summary();show("step2Summary");return;}
@@ -4179,7 +4202,7 @@ async function restoreCompassAccount(){
     [KEY,INDEX_KEY,VIEW_KEY,PAYMENT_KEY,STEP2_KEY,STEP3_KEY,STEP4_KEY,STEP5_KEY].forEach(key=>localStorage.removeItem(key));
     state.answers={...data};state.index=Number(data.__compass_index)||0;state.name=result.session.name||"";state.email=result.session.email||"";
     step2State={index:0,answers:{}};step3State={course:"",colleges:[]};step4State={options:[]};step5State={reviewed:false};
-    persist();resumeFromSavedCompass();
+    persist();await resumeFromSavedCompass();
   }catch(e){window.alert(e.message||"Could not restore your Compass.");}finally{compassRestoring=false;}
 }
 function compassUseReport(record){
