@@ -669,20 +669,33 @@ html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font-family:var(--san
   .insights-list .library-item h3{font-size:31px !important}
 }
 
-/* Partnership routes use the existing pastel cards, arranged for two audiences. */
-.partnership-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
-.partnership-grid article,.partnership-grid article:not(:last-child){min-height:0;padding:42px 40px 36px}
-.partnership-grid article:nth-child(1){background:#f4f4f8}
-.partnership-grid article:nth-child(2){background:#f8f3f4}
-.partnership-grid h3{min-height:0;display:block}
-.partnership-grid article>p:not(.eyebrow){min-height:0;margin-bottom:16px}
-.partnership-grid .text-link{padding-top:18px}
-.partnership-next{margin:32px 0 0}
-.partnership-secondary{margin-top:24px!important}
-.experience .commercial-action{margin-top:12px;font-weight:600}
-.experiences-page-journey .experience>p:nth-of-type(3){min-height:0;margin:16px 0}
-@media(max-width:700px){
-  .partnership-grid{grid-template-columns:1fr;gap:18px}
-  .partnership-grid article,.partnership-grid article:not(:last-child){padding:30px 24px}
-}
+/* Homepage brand positioning — scoped to the existing About section. */
+.brand-positioning-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(32px,6vw,90px);align-items:center}
+.brand-intro h2{font-family:var(--serif);font-size:clamp(34px,4vw,54px);line-height:1.12;letter-spacing:-.025em;font-weight:500;margin:0 0 24px}
+.brand-intro>p:not(.eyebrow){color:#4e5954;font-size:17px;line-height:1.65;margin:0 0 16px}
+.brand-focus{min-width:0;margin:0;text-align:center}
+.brand-focus svg{display:block;width:100%;max-width:460px;height:auto;margin:0 auto;font-family:var(--sans)}
+.brand-focus figcaption{margin:18px auto 0;max-width:400px}
+.brand-focus figcaption .eyebrow{margin-bottom:8px}
+.brand-focus h3{font-family:var(--serif);font-size:clamp(28px,3vw,38px);font-weight:500;line-height:1.15;margin:0 0 8px}
+.brand-focus figcaption>p:last-child{color:#526459;margin:0;font-size:16px}
+.brand-belief.narrow{width:100%;margin-top:58px;padding-top:44px;border-top:1px solid #d3dcd4}
+@media(max-width:900px){.brand-positioning-grid{grid-template-columns:1fr;gap:34px}.brand-belief.narrow{margin-top:44px;padding-top:34px}}
+
+/* Individual enrolment and institutional partnerships */
+.experience-buying{display:flex;flex-direction:column;gap:3px;font-size:13px;line-height:1.5;color:#4e5954;margin:16px 0 18px;min-height:48px}
+.experience-buying strong{color:var(--ink);font-weight:600}
+.commercial-note{font-size:14px;line-height:1.65;color:#4e5954;margin:18px 0 0}
+.commercial-note strong{color:var(--ink);font-weight:600}
+.commercial-note .text-link{font-size:13px;margin-top:6px}
+.launchpad-fee{margin-top:24px}
+.audience-grid.partnership-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.audience-grid.partnership-grid article,.audience-grid.partnership-grid article:not(:last-child){min-height:0;margin:0;padding:38px 34px 30px}
+.audience-grid.partnership-grid article:nth-child(1){background:#f4f4f8}
+.audience-grid.partnership-grid article:nth-child(2){background:#f8f3f4}
+.audience-grid.partnership-grid h3,.audience-grid.partnership-grid article>p:not(.eyebrow){min-height:0}
+.audience-grid.partnership-grid .text-link{margin-top:18px}
+@media(max-width:600px){.audience-grid.partnership-grid{grid-template-columns:1fr;gap:18px}.audience-grid.partnership-grid article,.audience-grid.partnership-grid article:not(:last-child){padding:32px 25px 26px}.experience-buying{min-height:0}}
+
+/* Existing review navigation compatibility. */
 @media(max-width:900px){.mobile-nav.open{display:flex}}

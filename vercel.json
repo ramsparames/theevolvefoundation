@@ -3,5 +3,12 @@
     "api/compass/recommend.js": {
       "maxDuration": 210
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/Ignite_College_Brief.pdf",
+      "destination": "/ignite.html",
+      "permanent": false
+    }
+  ]
 }
