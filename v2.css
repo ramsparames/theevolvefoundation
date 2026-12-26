@@ -681,3 +681,18 @@ html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font-family:var(--san
 .brand-focus figcaption>p:last-child{color:#526459;margin:0;font-size:16px}
 .brand-belief.narrow{width:100%;margin-top:58px;padding-top:44px;border-top:1px solid #d3dcd4}
 @media(max-width:900px){.brand-positioning-grid{grid-template-columns:1fr;gap:34px}.brand-belief.narrow{margin-top:44px;padding-top:34px}}
+
+/* Individual enrolment and institutional partnerships */
+.experience-buying{display:flex;flex-direction:column;gap:3px;font-size:13px;line-height:1.5;color:#4e5954;margin:16px 0 18px;min-height:48px}
+.experience-buying strong{color:var(--ink);font-weight:600}
+.commercial-note{font-size:14px;line-height:1.65;color:#4e5954;margin:18px 0 0}
+.commercial-note strong{color:var(--ink);font-weight:600}
+.commercial-note .text-link{font-size:13px;margin-top:6px}
+.launchpad-fee{margin-top:24px}
+.audience-grid.partnership-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.audience-grid.partnership-grid article,.audience-grid.partnership-grid article:not(:last-child){min-height:0;margin:0;padding:38px 34px 30px}
+.audience-grid.partnership-grid article:nth-child(1){background:#f4f4f8}
+.audience-grid.partnership-grid article:nth-child(2){background:#f8f3f4}
+.audience-grid.partnership-grid h3,.audience-grid.partnership-grid article>p:not(.eyebrow){min-height:0}
+.audience-grid.partnership-grid .text-link{margin-top:18px}
+@media(max-width:600px){.audience-grid.partnership-grid{grid-template-columns:1fr;gap:18px}.audience-grid.partnership-grid article,.audience-grid.partnership-grid article:not(:last-child){padding:32px 25px 26px}.experience-buying{min-height:0}}
