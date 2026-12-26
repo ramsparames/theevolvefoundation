@@ -668,3 +668,21 @@ html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font-family:var(--san
   .insights-list .library-item{padding:30px 26px !important}
   .insights-list .library-item h3{font-size:31px !important}
 }
+
+/* Partnership routes use the existing pastel cards, arranged for two audiences. */
+.partnership-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.partnership-grid article,.partnership-grid article:not(:last-child){min-height:0;padding:42px 40px 36px}
+.partnership-grid article:nth-child(1){background:#f4f4f8}
+.partnership-grid article:nth-child(2){background:#f8f3f4}
+.partnership-grid h3{min-height:0;display:block}
+.partnership-grid article>p:not(.eyebrow){min-height:0;margin-bottom:16px}
+.partnership-grid .text-link{padding-top:18px}
+.partnership-next{margin:32px 0 0}
+.partnership-secondary{margin-top:24px!important}
+.experience .commercial-action{margin-top:12px;font-weight:600}
+.experiences-page-journey .experience>p:nth-of-type(3){min-height:0;margin:16px 0}
+@media(max-width:700px){
+  .partnership-grid{grid-template-columns:1fr;gap:18px}
+  .partnership-grid article,.partnership-grid article:not(:last-child){padding:30px 24px}
+}
+@media(max-width:900px){.mobile-nav.open{display:flex}}

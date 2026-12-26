@@ -1,7 +1,25 @@
 // mobile nav toggle
   const navToggle = document.getElementById('navToggle');
   const navLinks = document.getElementById('navLinks');
-  navToggle.addEventListener('click', () => navLinks.classList.toggle('open'));
+  if (navToggle && navLinks) navToggle.addEventListener('click', () => navLinks.classList.toggle('open'));
+
+  // Current site navigation (the older Compass flow uses navToggle/navLinks).
+  const menuToggle = document.querySelector('.menu-toggle');
+  const mobileNav = document.getElementById('mobile-nav');
+  if (menuToggle && mobileNav) {
+    const setMenuOpen = open => {
+      mobileNav.classList.toggle('open', open);
+      menuToggle.setAttribute('aria-expanded', String(open));
+    };
+    menuToggle.addEventListener('click', () => setMenuOpen(!mobileNav.classList.contains('open')));
+    mobileNav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => setMenuOpen(false)));
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && mobileNav.classList.contains('open')) {
+        setMenuOpen(false);
+        menuToggle.focus();
+      }
+    });
+  }
 
   // scroll reveal
   const revealEls = document.querySelectorAll('.reveal');
