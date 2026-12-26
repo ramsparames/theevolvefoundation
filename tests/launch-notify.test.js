@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const handler = require('../api/compass-launch-notify');
+const handler = require('../api/student-compass/submit');
 const originalFetch = global.fetch;
 const originalKey = process.env.RESEND_API_KEY;
 const originalEnquiry = process.env.ENQUIRY_EMAIL;
@@ -18,7 +18,7 @@ let ip = 0;
 async function submit(body, method = 'POST', headers = {}) {
   let result;
   const res = { setHeader() {}, end(data) { result = { status: this.statusCode, body: JSON.parse(data) }; } };
-  await handler({ method, body, headers: { 'x-forwarded-for': String(++ip), ...headers } }, res);
+  await handler({ method, body: { type: 'compass-launch-notification', ...(body || {}) }, headers: { 'x-forwarded-for': String(++ip), ...headers } }, res);
   return result;
 }
 (async () => {

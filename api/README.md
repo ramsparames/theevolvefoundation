@@ -67,7 +67,7 @@ The endpoint includes a honeypot field, basic validation and a lightweight in-me
 
 ## Compass launch notifications (review branch)
 
-The public Compass page collects a launch-notification email instead of linking to the test checkout. `POST /api/compass-launch-notify` uses the existing Vercel/Resend settings (`RESEND_API_KEY`, `MAIL_FROM`, and optional `ENQUIRY_EMAIL`, defaulting to `enquire@theevolvefoundation.com`). Each valid request sends a record of the email and consent to the enquiries inbox. There is no new database, automatic confirmation email or automated launch campaign. The Evolve team should use these requests to notify registrants when Compass is launched; under-18 students are directed to have a parent or guardian request the notification.
+The public Compass page collects a launch-notification email instead of linking to the test checkout. `POST /api/student-compass/submit` with type `compass-launch-notification` uses the existing Vercel/Resend settings (`RESEND_API_KEY`, `MAIL_FROM`, and optional `ENQUIRY_EMAIL`, defaulting to `enquire@theevolvefoundation.com`). Each valid request sends a record of the email and consent to the enquiries inbox. There is no new database, automatic confirmation email or automated launch campaign. The Evolve team should use these requests to notify registrants when Compass is launched; under-18 students are directed to have a parent or guardian request the notification.
 
 Before production publication, verify the preview environment's Resend configuration and perform one owner-approved end-to-end test. Launchpad's existing cohort registration form starts enrolment; the team confirms dates, place and payment details personally. The underlying Compass app and its test-payment routes are unchanged.
 

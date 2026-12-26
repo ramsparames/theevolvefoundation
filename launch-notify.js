@@ -13,6 +13,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          type: 'compass-launch-notification',
           email: form.elements.email.value,
           consent: form.elements.consent.checked,
           website: form.elements.website.value

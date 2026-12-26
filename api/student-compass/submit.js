@@ -1,3 +1,5 @@
+const launchNotify = require('./_launch-notify');
+
 const QUESTIONS = [
   {
     text: 'When you think about what comes next, which feels most like you?',
@@ -349,6 +351,15 @@ async function sendResendEmail({ to, subject, html, replyTo, idempotencyKey }) {
 }
 
 module.exports = async function handler(req, res) {
+  // A distinct request type lets Compass launch notifications share the
+  // existing email function without adding a deployment function.
+  let incoming = req.body;
+  if (typeof incoming === 'string') {
+    try { incoming = JSON.parse(incoming); } catch { incoming = null; }
+  }
+  if (incoming?.type === 'compass-launch-notification') {
+    return launchNotify(req, res);
+  }
   const origin = req.headers.origin || '';
   if (ALLOWED_ORIGIN && origin && origin !== ALLOWED_ORIGIN) {
     return res.status(403).json({ ok: false, message: 'Origin not allowed.' });
