@@ -37,4 +37,17 @@ assert.doesNotMatch(read('compass.html'), /href="compass\/app\.html"/);
 assert.match(read('launchpad.html'), /₹4,999/);
 assert.match(read('launchpad.html'), /Start enrolment for Cohort 02/);
 assert.ok(JSON.parse(read('vercel.json')).redirects.some(r => r.source === '/Ignite_College_Brief.pdf' && r.destination === '/ignite.html'));
+for (const file of ['index.html','experiences.html']) {
+  const html = read(file);
+  const cards = [...html.matchAll(/<article class="experience">([\s\S]*?)<\/article>/g)].map(m => m[1]);
+  assert.equal(cards.length, 4, file + ': expected four experience cards');
+  const expected = [
+    ['<h3>Compass</h3>', 'Individual access', 'Students and parents', '₹999'],
+    ['<h3>Launchpad</h3>', 'Individual enrolment', '₹4,999', 'Dedicated college cohorts on request'],
+    ['<h3>Ignite</h3>', 'Institutional partnership', 'Delivered through colleges', 'Pricing on enquiry'],
+    ['<h3>Momentum</h3>', 'Institutional partnership', 'Delivered through organisations', 'Pricing on enquiry']
+  ];
+  expected.forEach((parts, i) => parts.forEach(part => assert.ok(cards[i].includes(part), file + ': card is missing ' + part)));
+}
+assert.match(home, /<th>How to access<\/th>[\s\S]*?Individual enrolment\. Cohort 02: ₹4,999\. Dedicated college cohorts on request\.[\s\S]*?Institutional partnership through organisations\./);
 console.log('PASS: production brand, public individual fees, institutional proposal pathways, launch and enrolment CTAs, obsolete priced brochure routing');
