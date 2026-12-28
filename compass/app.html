@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../v2.css">
-<link rel="stylesheet" href="app.css?v=founding1">
+<link rel="stylesheet" href="app.css?v=release-auth2">
 </head>
 <body class="compass-app">
 <header class="compass-header">
@@ -17,7 +17,7 @@
     <span>The Evolve Foundation</span>
   </a>
   <div class="compass-header-right">
-    <span class="compass-wordmark">COMPASS</span>
+    <span id="compassSaveStatus" class="microcopy compass-save-status" role="status" aria-live="polite" hidden></span><span class="compass-wordmark">COMPASS</span>
 
   </div>
 </header>
@@ -36,7 +36,7 @@
         <div class="compass-entry-new"><h2>New to Compass?</h2>
         <div class="compass-welcome-name"><label for="welcomeStudentName">Student’s first name</label><input id="welcomeStudentName" type="text" autocomplete="given-name" maxlength="60" placeholder="Enter first name" aria-describedby="welcomeNameHint welcomeNameError" required><p id="welcomeNameHint" class="microcopy">We’ll use this to personalise your Compass experience.</p><p id="welcomeNameError" class="form-error" role="alert"></p></div>
         <button id="startBtn" class="primary-btn">Start Compass <span>→</span></button>
-        <p class="microcopy">Start with the free five-question Know Me section. No registration required to get started.</p><p class="compass-entry-price">Full Compass experience: <strong>₹999</strong>, one time. <a href="sample-report.html" target="_blank" rel="noopener noreferrer">View sample report ↗</a></p></div>
+        <p class="microcopy">Start with the free five-question Know Me section. No registration required to get started. Initial access is for students aged 18 or older.</p><p class="compass-entry-price">Full Compass experience: <strong>₹999</strong>, one time. <a href="sample-report.html" target="_blank" rel="noopener noreferrer">View sample report ↗</a></p></div>
         <div class="compass-entry-returning"><h2>Already registered?</h2><p>Access your saved assessment, recommendations and reports.</p><button id="compassSignInBtn" type="button" class="secondary-btn">Sign in to My Compass →</button></div>
       </div>
       <div class="journey-card">
@@ -95,7 +95,7 @@
         <div><strong>You've started with yourself.</strong><span>Now let's look at the college experience you actually want.</span></div>
         <div class="reflection-actions">
           <button id="changeStep1Btn" class="secondary-btn" type="button">Change my answers</button>
-          <button id="continueBtn" class="primary-btn" type="button">Pay ₹999 in Test Mode <span>→</span></button>
+          <button id="continueBtn" class="primary-btn" type="button">Continue to Compass <span>→</span></button>
         </div>
       </div>
     </div>
@@ -106,17 +106,17 @@
       <div class="auth-card">
         <p id="authEyebrow" class="eyebrow">YOUR COMPASS JOURNEY</p>
         <h1 id="authHeading">Continue with Compass</h1>
-        <p id="authIntro">Enter your email address to save your progress and access your Compass report later.</p>
+        <p id="authIntro">Enter your email address to receive a secure verification link and save your progress.</p>
         <ul id="authBenefits" class="compass-auth-benefits" hidden><li>Automatically save your progress</li><li>Access your personalised decision reports</li><li>Share your recommendations with your parents</li><li>Use your complimentary reassessment</li></ul>
         <form id="authForm">
           <div id="saveStudentNameField"><label for="nameInput">Student’s first name <span>(optional)</span></label>
           <input id="nameInput" name="name" autocomplete="given-name" maxlength="60"></div>
           <label for="emailInput">Email</label>
-          <input id="emailInput" name="email" type="email" autocomplete="email" required>
+          <input id="emailInput" name="email" type="email" autocomplete="email" required><div id="compassAdultConsentWrap"><label class="compass-consent"><input type="checkbox" id="compassAdultConsent"><span>I am 18 or older and agree to the <a href="../privacy-policy.html" target="_blank" rel="noopener noreferrer">privacy notice</a> and <a href="../terms-and-conditions.html" target="_blank" rel="noopener noreferrer">terms</a>. Compass saves my educational responses and uses AI-assisted research to prepare guidance. I can choose separately whether to share my report with Evolve.</span></label><p class="microcopy">Initial access is for students aged 18 or older. Students under 18 should wait for the parent/guardian consent option.</p></div>
           <button id="authSubmit" class="primary-btn" type="submit">Continue with Compass →</button>
           <p id="authStatus" class="status" role="status"></p>
         </form>
-        <p class="privacy-note">No password to remember. Your Compass is private, and you choose when to share it with a parent.</p>
+        <p class="privacy-note">Verify your email before checkout. No password to remember. Your Compass is private, and you choose when to share it with a parent.</p>
         <button id="authBackBtn" class="secondary-btn" type="button">← Back</button>
       </div>
     </div>
@@ -128,7 +128,7 @@
         <p class="eyebrow">CHECK YOUR EMAIL</p>
         <h1>Check your email to continue.</h1>
         <p id="continueMessage">We sent a secure link to continue. You can close this page and come back whenever you're ready.</p>
-        <button id="backToReflection" class="secondary-btn" type="button">Back to Compass</button>
+        <button id="requestAnotherLink" class="secondary-btn" type="button">Request another sign-in link</button><button id="backToReflection" class="secondary-btn" type="button">Back to Compass</button>
       </div>
     </div>
   </section>
@@ -145,7 +145,7 @@
       <div class="auth-card compass-offer">
         <p class="eyebrow">COMPASS · FOUNDING EDITION</p>
         <h2 class="compass-offer-price">₹999</h2>
-        <p class="compass-price-caption">One-time payment. No subscription.</p>
+        <p class="compass-price-caption">One-time payment. No subscription.</p><p class="microcopy">If your payment is captured but Compass cannot deliver your report, we will refund the payment. Other refund requests are reviewed case by case. <a href="../terms-and-conditions.html" target="_blank" rel="noopener noreferrer">Terms and refund policy</a>.</p>
         <ul class="compass-offer-list">
           <li>Personalised career and degree recommendation</li>
           <li>Researched courses and colleges that fit your circumstances</li>
@@ -156,7 +156,7 @@
           <li>One complimentary reassessment within 90 days of your first report</li>
         </ul>
         <button id="paymentBtn" class="primary-btn" type="button">Continue with Compass <span>→</span></button>
-        <button id="paymentCheckBtn" class="secondary-btn" type="button">Check payment status</button><p id="paymentStatus" class="microcopy" role="status" aria-live="polite"></p><p class="microcopy compass-preview-disclosure">Preview: Razorpay test payments only. No real money is collected.</p>
+        <button id="paymentCheckBtn" class="secondary-btn" type="button">Check payment status</button><p id="paymentStatus" class="microcopy" role="status" aria-live="polite"></p><p class="microcopy compass-preview-disclosure"><span id="compassPaymentDisclosure">Checking checkout availability…</span></p>
         <p class="microcopy">Compass uses AI-assisted research and analysis. It is educational guidance, not a guarantee of admission or employment.</p>
       </div>
     </div>
@@ -430,6 +430,6 @@
     </div>
   </section>
 </main>
-<script src="app.js?v=razorpay-test-1"></script>
+<script src="app.js?v=release-auth2"></script>
 </body>
 </html>

@@ -15,7 +15,8 @@ or enable live checkout until the gates below are signed off.
 - [x] Record consent version/time and email provider acceptance. A mail outage must not fail research or use another report; retries use a stable Resend idempotency key. No send without affirmative consent. One acceptance record per successfully generated report.
 - [x] Mocked owner-copy tests and existing payment/site tests.
 - [ ] Verify the new schema and SQL against an isolated Neon preview database. Confirm preview/production DB and credentials are separate. Test with synthetic adults, not real minors, pending approved guardian-consent workflow.
-- [ ] Owner-approved end-to-end preview run: opt in and generate a report; verify inbox delivery and compare the received student and parent sections with the report. Repeat with consent unchecked and confirm no owner email; refresh/reopen; generate one reassessment and verify it is distinguished.
+- [x] Owner reported validating the initial release-candidate preview and said it looks good (28 Dec 2026).
+- [ ] Record specific inbox-delivery, opt-out, refresh/reopen, reassessment and no-duplicate acceptance evidence; rerun after auth/payment hardening.
 - [ ] Verify actual retry after a provider failure and after refresh; configure protected scheduled retry and monitoring before launch. The retry path is available but a scheduler is not installed.
 
 ## Owner-copy operations
@@ -40,11 +41,32 @@ Retries stop after six attempts or before Resend's 24-hour deduplication window
 expires; aged/exhausted entries need operator review to avoid duplicate sends.
 Check the provider's delivery/bounce logs and reconcile outbox records when needed.
 
+## Release hardening — 28 Dec 2026
+- [x] Require email verification before checkout; explicit continue action, single-use 30-minute link, opaque hashed browser sessions with expiry and server-side sign-out. Existing preview testers must request a fresh email link once. Separate assessments remain selectable by email links.
+- [x] Add persistent rate limits for registration, recovery, verification, payment and parent-report sharing. Reject cross-origin mutations, bind authenticated sessions and new assessments to their environment.
+- [x] Add payment-mode configuration with separate preview/test and production/live gates; captured-only reconciliation, signed webhook route, duplicate and refund review states, payment pause that preserves existing access, and test-order migration in preview only.
+- [x] Add visible online save status and failure feedback. Apply common-identifier redaction to outgoing AI input, preserving the original assessment and fingerprint.
+- [x] Redirect deprecated prototype page URLs to Compass marketing page on release; old prototype code on current main is not changed by preview deployment.
+- [x] Add additive database migration file (not yet applied or verified against actual isolated databases).
+- [x] Owner decisions: initial launch verified adults only; under-18 access deferred until a parent/guardian consent flow is approved and implemented. Refund captured payment if Compass cannot deliver report; other requests handled case by case. Add checkout notice and policy text to release candidate.
+- [ ] Re-test the new verification link and return flow on the actual preview deployment, including expired/reused links, wrong email, same-email sibling separation, revoked cookie, offline save, two devices, original report and reassessment.
+- [ ] Connect a test-mode Razorpay webhook; validate actual signed event delivery and status recovery after closing checkout. Test failure, duplicate callback, refund/reconciliation. Establish support workflow below.
+- [ ] Review Compass-specific policy text, actual AI/provider handling, retention/deletion process, and adult-only copy before enabling live sales.
+
+## Configuration and operational runbook
+**Preview:** use isolated Neon and Resend credentials; use test Razorpay key/secret. New registration sends a verification link; follow that link and explicitly continue, then pay using test mode only. Set a distinct Razorpay webhook secret in Preview. Webhook URL: deployment's `/api/compass/payment?webhook=1`; subscribe to `order.paid`, `payment.captured`, `refund.processed` (optionally `refund.created` and `refund.failed`). Never paste credentials into chat or commit them.
+
+**Production (do not enable now):** demonstrate isolated database/credentials, run `compass/schema.sql` and `compass/migrations/002-release.sql` with backups, validate actual payment and privacy gates, and confirm price/receipt treatment. Configure separate live key/secret and webhook secret. Only after owner approval set `COMPASS_PRODUCTION_DATA_VERIFIED=true`, `COMPASS_PRIVACY_APPROVED=true`, `COMPASS_PUBLIC_APP_ENABLED=true`, and `COMPASS_LIVE_PAYMENTS_ENABLED=true`. Leaving any flag off prevents live checkout. Keep the live-payment flag off while testing; turning it off after launch pauses new purchases without blocking configured payment recovery. Link the public CTA only after pilot and launch sign-off.
+
+**Support without a CRM:** check Razorpay transaction status using the customer's order reference, reconcile captured orders via signed webhook or Check payment status, and respond through enquire@theevolvefoundation.com. If a captured purchase cannot deliver its report, refund in Razorpay after verifying the order and customer; the application observes refund status via webhook/recovery and freezes unused report allowance while retaining completed reports. Other requests require founder review. No automated refund is issued by this code. Monitor provider logs, outbox pending counts, failures and stuck jobs. Confirm a scheduled retry and incident procedure before launch. Do not manually change grant rows or disclose student reports to unverified requesters.
+
+**Privacy:** the verified account link establishes possession of the email, not proof of age. New registrations explicitly attest to being 18 or older and accept the privacy/terms notice; under-18 support must not be opened until guardian consent is implemented. Keep all original responses out of founder emails; staff access and retention/deletion procedure still require owner approval. Account scope is enforced for new registrations. Unscoped legacy rows are recoverable in Preview only; do not migrate preview student data to production. Do not consider mode flags a substitute for physical database separation.
+
 ## Remaining production blockers
 - [ ] Restrict old public prototype routes; never expose simulated-payment shortcuts in production. Keep public CTA in launch-notification mode.
-- [ ] Live Razorpay configuration and verified captured-payment ledger, webhook/recovery, duplicate-charge prevention, refund reconciliation and failure tests. Current checkout intentionally remains test-only.
-- [ ] Verify email ownership before purchase, account recovery on another device, separate sibling assessments, sign-out/session revocation, cross-account isolation, abuse/rate limits and autosave failure status.
-- [ ] Validate student privacy notice, AI-data minimisation, consent/guardian workflow for students under 18, Compass refund/retention terms, mail access and deletion procedure.
+- [ ] Verify actual Razorpay test webhook, confirmed payment/refund and recovery across database and provider; then live configuration and controlled owner-approved purchase. Current deployed configuration intentionally remains test-only.
+- [ ] End-to-end acceptance for verified email ownership, cross-device recovery, sibling separation, sign-out/session revocation, cross-account isolation, rate limits and autosave failure status.
+- [ ] Approve final privacy text and operating controls, retention/deletion and email access. Guardian workflow is explicitly deferred: no under-18 accounts at initial launch.
 - [ ] Actual report quality, source accuracy and relevance across engineering, commerce, humanities, uncertain and constrained personas.
 - [ ] Technical baseline: provider timeouts, retries, duplicate reports, failed generation, second and third report entitlements, mobile/accessibility, concurrency, cost, backup/restore, and monitoring.
 - [ ] Lightweight support procedure (founder report copies and outbox/payment reconciliation; no CRM dashboard required at launch).

@@ -60,7 +60,7 @@ async function ledger(sql,session){
   const rows=await sql`SELECT * FROM compass_research_ledger WHERE session_id=${id}`;
   return rows[0];
 }
-function paidAccess(row){return row.grant_kind==="purchase"||(previewEnabled()&&row.grant_kind==="test_purchase");}
+function paidAccess(row){return (process.env.VERCEL_ENV==="production"&&row.grant_kind==="purchase")||(previewEnabled()&&row.grant_kind==="test_purchase");}
 function state(row){
   const reports=readJson(row.reports,[]);
   const active=row.job_status==="running"&&Date.parse(row.lease_until)>Date.now();
@@ -83,7 +83,7 @@ async function claim(sql,session,studentName,evidence){
     attempt_window=CASE WHEN attempt_window<now()-interval '1 hour' THEN now() ELSE attempt_window END,updated_at=now()
     WHERE session_id=${id} AND (student_name='' OR lower(student_name)=lower(${studentName}))
     AND (job_status<>'running' OR lease_until<=now())
-    AND jsonb_array_length(reports)<report_limit AND (expires_at IS NULL OR expires_at>now()) AND (grant_kind='purchase' OR (grant_kind='test_purchase' AND ${previewEnabled()}))
+    AND jsonb_array_length(reports)<report_limit AND (expires_at IS NULL OR expires_at>now()) AND ((grant_kind='purchase' AND ${process.env.VERCEL_ENV==='production'}) OR (grant_kind='test_purchase' AND ${previewEnabled()}))
     AND (attempt_window<now()-interval '1 hour' OR attempts<6)
     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(reports) r WHERE r->>'evidenceHash'=${hash})
     RETURNING job_id`;

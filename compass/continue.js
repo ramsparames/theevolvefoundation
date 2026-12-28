@@ -1,86 +1,22 @@
-const params=new URLSearchParams(location.search);
-const token=params.get("token");
-const title=document.getElementById("title");
-const message=document.getElementById("message");
-const link=document.getElementById("continue");
-
-(async()=>{
-
-  if(!token){
-
-    title.textContent="This link is incomplete.";
-
-    message.textContent=
-      "Please use the latest Compass link we sent you.";
-
-    return;
-
-  }
-
+const fragment=new URLSearchParams(location.hash.slice(1));
+const token=fragment.get("token")||new URLSearchParams(location.search).get("token");
+history.replaceState(null,"",location.pathname);
+const title=document.getElementById("title"),message=document.getElementById("message"),button=document.getElementById("continue");
+if(!token){title.textContent="This link is incomplete.";message.textContent="Please request a new Compass link.";button.hidden=true;}
+button.addEventListener("click",async()=>{
+  if(!token)return;
+  button.disabled=true;message.textContent="Verifying your email…";
   try{
-
-    const r=await fetch(
-      "../api/compass/verify?token="+encodeURIComponent(token),
-      {credentials:"include"}
-    );
-
+    const r=await fetch("../api/compass/verify",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})});
     const data=await r.json();
-
-    if(!r.ok||!data.ok){
-
-      throw new Error(
-        data.message||
-        "This link is no longer valid."
-      );
-
-    }
-
-    const restored={
-      ...(data.answers||{})
-    };
-
-    // Email verification is not a purchase. Restore paid preview progress only
-    // when the saved account explicitly has that flag.
-    if(restored.__paid!==true&&restored.__studentName&&restored.__compass_view==="payment"){
-      restored.__paid=false;
-      restored.__compass_view="payment";
-    }
-    const restoredIndex=
-      Number(restored.__compass_index||0);
-
+    if(!r.ok||!data.ok)throw Error(data.message||"This link is no longer valid.");
+    const restored={...(data.answers||{})};
+    const index=Number(restored.__compass_index||0);
     delete restored.__compass_index;
-
     ["evolveCompassSlice1","evolveCompassSlice1Index","evolveCompassView","evolveCompassPaid","evolveCompassStep2","evolveCompassStep3","evolveCompassStep4","evolveCompassStep5"].forEach(key=>localStorage.removeItem(key));
-
-    localStorage.setItem(
-      "evolveCompassSlice1",
-      JSON.stringify(restored)
-    );
-
-    localStorage.setItem(
-      "evolveCompassSlice1Index",
-      String(Math.max(0,restoredIndex))
-    );
-
-    title.textContent="Your Compass is ready.";
-
-    message.textContent=
-      "Opening your Compass…";
-
-    window.location.replace(
-      restored.__compass_view==="payment"&&restored.__paid!==true?"app.html?resume=1&checkout=1":"app.html?resume=1"
-    );
-
-  }
-  catch(err){
-
-    title.textContent=
-      "We could not continue your Compass.";
-
-    message.textContent=
-      err.message||
-      "Please request a new link from the Compass start page.";
-
-  }
-
-})();
+    localStorage.setItem("evolveCompassSlice1",JSON.stringify(restored));
+    localStorage.setItem("evolveCompassSlice1Index",String(Math.max(0,Math.min(index,4))));
+    title.textContent="Your Compass is ready.";message.textContent="Opening your Compass…";
+    location.replace("app.html?resume=1");
+  }catch(err){title.textContent="We could not continue your Compass.";message.textContent=err.message||"Please request a new link.";button.disabled=false;}
+});

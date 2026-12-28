@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 const modules={};
 function load(name,env={VERCEL_ENV:'preview'}){
  const module={exports:{}};
- vm.runInNewContext(fs.readFileSync('api/compass/'+name+'.js','utf8'),{module,require:n=>n==='node:crypto'?crypto:n==='./_lib'?{}:n==='./_research'?modules.research:n==='./_owner-report'?require('../api/compass/_owner-report'):require(n),process:{env},Buffer,Date,console});
+ vm.runInNewContext(fs.readFileSync('api/compass/'+name+'.js','utf8'),{module,require:n=>n==='node:crypto'?crypto:n==='./_lib'?{}:n==='./_auth'?{}:n==='./_research'?modules.research:n==='./_owner-report'?require('../api/compass/_owner-report'):require(n),process:{env},Buffer,Date,console});
  return module.exports;
 }
 modules.research=load('_research');
@@ -23,4 +23,25 @@ assert.equal(modules.research.state({...row,grant_kind:'test_purchase'}).remaini
 assert.equal(modules.research.state({...row,grant_kind:'test_purchase',reports:[{}]}).remaining,1);
 assert.equal(modules.research.state({...row,grant_kind:'test_purchase',expires_at:'2000-01-01'}).remaining,0);
 assert.equal(load('_research',{VERCEL_ENV:'production'}).state({...row,grant_kind:'test_purchase'}).remaining,0);
-console.log('PASS: mode isolation, signature, amount/currency/order/capture/refund checks, report allowance and expiry');
+const live={VERCEL_ENV:'production',RAZORPAY_KEY_ID:'rzp_live_abc',RAZORPAY_KEY_SECRET:'secret',RAZORPAY_WEBHOOK_SECRET:'other',COMPASS_PRODUCTION_DATA_VERIFIED:'true',COMPASS_LIVE_PAYMENTS_ENABLED:'true',COMPASS_PRIVACY_APPROVED:'true',COMPASS_PUBLIC_APP_ENABLED:'true'};
+assert.equal(p.paymentConfig(live).mode,'live');
+for(const flag of ['COMPASS_PRODUCTION_DATA_VERIFIED','COMPASS_LIVE_PAYMENTS_ENABLED','COMPASS_PRIVACY_APPROVED','COMPASS_PUBLIC_APP_ENABLED'])assert.equal(p.paymentConfig({...live,[flag]:'false'}),null);
+assert.equal(p.paymentConfig({...live,RAZORPAY_KEY_ID:'rzp_test_abc'}),null);
+assert.equal(p.paymentConfig({...live,RAZORPAY_WEBHOOK_SECRET:'secret'}),null);
+assert.equal(p.providerConfig({...live,COMPASS_LIVE_PAYMENTS_ENABLED:'false'}).mode,'live');
+assert.equal(p.paymentConfig({...live,VERCEL_ENV:'preview'}),null);
+const raw=Buffer.from('{"event":"payment.captured"}');
+const webSig=crypto.createHmac('sha256','other').update(raw).digest('hex');
+assert.ok(p.webhookOk('other',raw,webSig));
+assert.ok(!p.webhookOk('other',Buffer.from('{"event": "payment.captured"}'),webSig));
+assert.ok(!p.webhookOk('secret',raw,webSig));
+assert.equal(p.classify([payment],'order_abc').status,'paid');
+assert.equal(p.classify([{...payment,status:'authorized',captured:false}],'order_abc').status,'pending');
+assert.equal(p.classify([{...payment,status:'failed',captured:false}],'order_abc').status,'unpaid');
+assert.equal(p.classify([{...payment,amount:100}],'order_abc').status,'unpaid');
+assert.equal(p.classify([{...payment,amount_refunded:1}],'order_abc').status,'refund_review');
+assert.equal(p.classify([payment,{...payment,id:'pay_abc2'}],'order_abc').status,'duplicate_review');
+assert.equal(modules.research.state({...row,grant_kind:'purchase'}).remaining,0);
+assert.equal(load('_research',{VERCEL_ENV:'production'}).state({...row,grant_kind:'purchase'}).remaining,2);
+assert.equal(modules.research.state({...row,grant_kind:'refund_review',reports:[{}]}).remaining,0);
+console.log('PASS: mode gates, checkout pause, raw webhook signatures, amount/capture/refund/duplicate checks, report allowance and expiry');

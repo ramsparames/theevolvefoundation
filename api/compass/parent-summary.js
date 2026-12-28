@@ -1,3 +1,4 @@
+const {authenticate,sameOrigin,rateLimit}=require("./_auth");
 
 const {
   json,
@@ -86,12 +87,11 @@ module.exports=async(req,res)=>{
         body.parentEmail
       );
 
-    const match=(req.headers.cookie||"").match(/(?:^|;\s*)compass_session=([^;]+)/);
-    if(!match) return json(res,401,{ok:false,message:"Sign in before sharing your Compass report."});
-    const id=decodeURIComponent(match[1]);
-    const sql=getSql();
-    const rows=await sql`SELECT id,name,email,data FROM compass_sessions WHERE id=${id} LIMIT 1`;
-    if(!rows.length) return json(res,401,{ok:false,message:"Sign in before sharing your Compass report."});
+    if(!sameOrigin(req))return json(res,403,{ok:false,message:"Invalid request."});
+    const sql=getSql(),account=await authenticate(sql,req);
+    if(!account)return json(res,401,{ok:false,message:"Sign in before sharing your Compass report."});
+    const id=account.id,rows=[account];
+    if(!await rateLimit(sql,req,"parent-report",String(id),6,30))return json(res,429,{ok:false,message:"Too many sharing requests. Please try later."});
     const parentSummary=body.parentSummary;
     const sources=body.sources;
     const researchedAt=body.researchedAt;
