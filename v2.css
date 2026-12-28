@@ -696,3 +696,6 @@ html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font-family:var(--san
 .audience-grid.partnership-grid h3,.audience-grid.partnership-grid article>p:not(.eyebrow){min-height:0}
 .audience-grid.partnership-grid .text-link{margin-top:18px}
 @media(max-width:600px){.audience-grid.partnership-grid{grid-template-columns:1fr;gap:18px}.audience-grid.partnership-grid article,.audience-grid.partnership-grid article:not(:last-child){padding:32px 25px 26px}.experience-buying{min-height:0}}
+
+/* Existing review navigation compatibility. */
+@media(max-width:900px){.mobile-nav.open{display:flex}}

@@ -626,3 +626,17 @@
   .detail-meta{display:block}
   .detail-meta span{display:block;margin-bottom:7px}
 }
+
+/* Compass launch notification fits the existing programme page form styling. */
+.launch-notify-form{max-width:460px;margin:0 auto;text-align:left;display:grid;gap:12px}
+.launch-notify-form>label{font-size:14px;font-weight:600}
+.launch-notify-form input[type=email]{width:100%;padding:13px 14px;border:1px solid #9ba9a0;background:#fff;color:var(--ink);font:inherit;border-radius:0}
+.launch-notify-form .launch-consent{display:flex;align-items:flex-start;gap:10px;font-weight:400;font-size:13px;line-height:1.55}
+.launch-consent input{flex:none;margin-top:4px;accent-color:var(--ink)}
+.launch-notify-form .button{justify-self:start}
+.launch-notify-form .button:disabled{opacity:.6;cursor:wait}
+.launch-notify-form small{font-size:12px;line-height:1.5;color:#5e6963}
+.launch-notify-form small a{text-decoration:underline}
+.launch-status{font-size:14px;line-height:1.5}
+.launch-status:empty{display:none}
+.launch-trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
