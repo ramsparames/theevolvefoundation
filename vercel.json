@@ -5,5 +5,13 @@
       "destination": "/ignite.html",
       "permanent": false
     }
-  ]
+  ],
+  "functions": {
+    "api/compass/recommend.js": {
+      "maxDuration": 210
+    },
+    "api/compass/report-delivery.js": {
+      "maxDuration": 45
+    }
+  }
 }
