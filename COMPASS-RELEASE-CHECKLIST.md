@@ -62,6 +62,12 @@ Check the provider's delivery/bounce logs and reconcile outbox records when need
 
 **Privacy:** the verified account link establishes possession of the email, not proof of age. New registrations explicitly attest to being 18 or older and accept the privacy/terms notice; under-18 support must not be opened until guardian consent is implemented. Keep all original responses out of founder emails; staff access and retention/deletion procedure still require owner approval. Account scope is enforced for new registrations. Unscoped legacy rows are recoverable in Preview only; do not migrate preview student data to production. Do not consider mode flags a substitute for physical database separation.
 
+## Report generation connection recovery — 28 Dec 2026
+- [x] Owner encountered a browser "Load failed" error at Discover my direction. The prior endpoint demonstrably waited for AI research before responding; exact upstream runtime failure remains unconfirmed without Vercel logs.
+- [x] Acknowledge the committed research claim and saved draft with HTTP 202; continue the bounded Vercel invocation using waitUntil. Poll the authenticated ledger and recover after a dropped response without a duplicate purchase or report. Record non-identifying provider status/timing diagnostics.
+- [x] Mocked test reproduces slow-provider acknowledgment failure and verifies queued research, existing duplicate protection, saved report, consented email and browser transport-error recovery.
+- [ ] Validate on the actual preview with Nikhil's existing assessment, including refresh/reopen, research timeout/retry, delivery and report allowance. Background execution is limited by the existing function deadline; an expired lease remains retryable. Review runtime logs to confirm the underlying failure if it recurs.
+
 ## Remaining production blockers
 - [ ] Restrict old public prototype routes; never expose simulated-payment shortcuts in production. Keep public CTA in launch-notification mode.
 - [ ] Verify actual Razorpay test webhook, confirmed payment/refund and recovery across database and provider; then live configuration and controlled owner-approved purchase. Current deployed configuration intentionally remains test-only.

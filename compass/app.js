@@ -4259,13 +4259,20 @@ function startCompassReassessment(fresh,record){
 function compassHistoryPanel(container,{welcome=false,reportMenu=false}={}){
   const panel=document.createElement("article");panel.className="step5-card step5-options-card compass-history-panel";panel.hidden=true;
   container.prepend(panel);
-  let wasRunning=false;
+  let wasRunning=!welcome&&!reportMenu&&compassAccountRunning;
+  const reconnect=()=>{
+    if(!wasRunning||!panel.isConnected)return;
+    const status=document.querySelector("#step5StudentGrid .compass-research-status");
+    if(!welcome&&state.step==="step5"&&status)status.textContent="Checking your report status. Your saved answers and report allowance are safe. You can return to My Compass at any time.";
+    setTimeout(load,5000);
+  };
   async function load(){
     if(!panel.isConnected)return;
     try{
       const res=await fetch("../api/compass/recommend",{cache:"no-store"});
-      if(!res.ok){if(wasRunning)setTimeout(load,5000);return;}
+      if(!res.ok){if(res.status===401){if(wasRunning&&!welcome){const status=document.querySelector("#step5StudentGrid .compass-research-status");if(status)status.textContent="Please sign in again through My Compass to check your report. Do not pay again.";}return;}reconnect();return;}
       const data=await res.json();
+      if(!panel.isConnected)return;
       const reports=Array.isArray(data.reports)?data.reports:[];
       const localName=compassFirstName();
       compassAccountStudent=data.studentName||data.draftStudentName||"";
@@ -4330,11 +4337,15 @@ function compassHistoryPanel(container,{welcome=false,reportMenu=false}={}){
           check.disabled=running||!data.remaining;
           button.dataset.blocked=running||!data.remaining?"true":"false";
           button.textContent=running?"Research in progress…":"Discover my direction →";
+          const owner=document.getElementById("compassOwnerReportConsent");if(owner)owner.disabled=running||!data.remaining;
+          const status=document.querySelector("#step5StudentGrid .compass-research-status");
+          if(status&&running)status.textContent="Compass is researching your recommendation. You can close this page and return to My Compass without paying again.";
+          else if(status&&wasRunning)status.textContent=data.jobStatus==="failed"||data.jobStatus==="interrupted"?"The research did not finish. Your answers and report allowance are unchanged. You can select the consent options and try again.":"No report is processing. Your saved assessment is available; select the consent options to try again.";
         }
       }
       wasRunning=running;
       if(running&&(!welcome||state.step==="welcome"))setTimeout(load,4000);
-    }catch(e){if(wasRunning)setTimeout(load,5000);}
+    }catch(e){reconnect();}
   }
   load();
 }
@@ -4408,7 +4419,9 @@ function renderCompassRecommendation(grid){
   ownerConsent.append(ownerCheck,document.createTextNode("Optional: I am 18 or older and agree that The Evolve Foundation may receive a copy of the completed student and parent reports, including the student's first name and account email, for service-quality review. My Compass report is available even if I do not agree."));
   const button=document.createElement("button");button.type="button";button.className="primary-btn";button.id="compassGenerateBtn";button.textContent="Discover my direction →";
   const status=document.createElement("p");status.setAttribute("role","status");status.className="compass-research-status";
-  button.disabled=true;check.addEventListener("change",()=>{button.disabled=!check.checked||button.dataset.blocked==="true"||compassResearchBusy;});
+  button.disabled=true;
+  if(compassAccountRunning){button.dataset.blocked="true";button.textContent="Checking report status…";check.disabled=true;ownerCheck.disabled=true;status.textContent="Checking your saved report. You can return to My Compass at any time.";}
+  check.addEventListener("change",()=>{button.disabled=!check.checked||button.dataset.blocked==="true"||compassResearchBusy;});
   button.addEventListener("click",async()=>{
     if(!check.checked||compassResearchBusy||button.dataset.blocked==="true")return;
     if(state.answers.__needsRegistration===true){state.recoverOnly=false;state.authPurpose="register";state.saveReturnView="payment";show("auth");return;}
@@ -4417,8 +4430,16 @@ function renderCompassRecommendation(grid){
     button.disabled=true;check.disabled=true;ownerCheck.disabled=true;button.textContent="Preparing your report…";
     status.textContent="Connecting the dots. Compass is preparing your recommendation and researching suitable educational pathways.";
     try{
-      const res=await fetch("../api/compass/recommend",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({consent:true,ownerReportConsent:ownerCheck.checked,ownerReportConsentVersion:"compass-owner-report-v1",evidence,studentName:compassFirstName(),answers:compassDraftSnapshot()})});
-      const result=await res.json();
+      let res,result;
+      try{
+        res=await fetch("../api/compass/recommend",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({consent:true,ownerReportConsent:ownerCheck.checked,ownerReportConsentVersion:"compass-owner-report-v1",evidence,studentName:compassFirstName(),answers:compassDraftSnapshot()})});
+        result=await res.json();
+      }catch(e){
+        // The request may have reached the server even if the browser lost its response.
+        compassAccountRunning=true;
+        if(state.step==="step5"&&!compassArchiveSelection)renderStep5();
+        return;
+      }
       if(res.status===401){
         status.textContent="Use your secure Compass link to sign in before preparing your report.";
         if(!ready.querySelector(".compass-signin")){
@@ -4426,7 +4447,7 @@ function renderCompassRecommendation(grid){
           signIn.addEventListener("click",()=>{state.saveReturnView="step5";show("auth");});ready.appendChild(signIn);
         }return;
       }
-      if(res.status===202){status.textContent=result.message;renderStep5();return;}
+      if(res.status===202){compassAccountRunning=true;if(state.step==="step5"&&!compassArchiveSelection)renderStep5();return;}
       if(!res.ok||!result.ok)throw Error(result.message||"Compass could not prepare your report. Please try again.");
       if(!compassEvidenceMatches(fingerprint,compassResearchEvidence())){status.textContent="Your answers changed. The completed report is saved in your account.";return;}
       compassUseReport(result);

@@ -3,6 +3,7 @@ const {createHmac}=require("node:crypto");
 const {ledger,state,claim,complete,fail}=require("./_research");
 const {consent:ownerConsent,deliverOne}=require("./_owner-report");
 const {authenticate,sameOrigin}=require("./_auth");
+const {waitUntil}=require("@vercel/functions");
 const HEADINGS=["RECOMMENDED DIRECTION","WHY THIS FITS YOU","ALTERNATIVE PATHWAY","COURSES AND COLLEGES","YOUR ACTION PLAN","BEFORE YOU COMMIT","PARENT SUMMARY"];
 function plainReport(value){
   return String(value||"").replace(/https?:\/\/[^\s]+|[^ \n]+/g,word=>/^https?:\/\//i.test(word)?word:word.replace(/\*{1,3}|_{2,3}|`/g,""))
@@ -30,7 +31,9 @@ function researchInput(evidence,firstName){
   return JSON.stringify(clean(JSON.parse(evidence)));
 }
 async function runResearch(sql,job,id,firstName,evidence,draft,ownerCopy){
+  const started=Date.now();
   try{
+    console.info("Compass research started");
     const response=await fetch("https://api.openai.com/v1/responses",{
       method:"POST",
       headers:{Authorization:"Bearer "+process.env.OPENAI_API_KEY,"Content-Type":"application/json"},
@@ -42,6 +45,7 @@ async function runResearch(sql,job,id,firstName,evidence,draft,ownerCopy){
         input:"Student evidence and context (JSON): "+researchInput(evidence,firstName)
       })
     });
+    console.info("Compass research provider returned",{status:response.status,elapsedMs:Date.now()-started});
     if(!response.ok){await fail(sql,job);console.error("Compass research provider status",response.status);return {status:502,body:{ok:false,message:"Compass could not prepare your report right now. Please try again."}};}
     const result=await response.json();
     const parts=(result.output||[]).filter(x=>x.type==="message").flatMap(x=>x.content||[]).filter(x=>x.type==="output_text");
@@ -64,7 +68,7 @@ async function runResearch(sql,job,id,firstName,evidence,draft,ownerCopy){
     }
     for(const key of HEADINGS) sections[key]=plainReport(sections[key]).replace(/\bCOMPASS_FIRST_NAME\b/g,firstName||(key==="PARENT SUMMARY"?"your child":"you"));
     if(!firstName) sections["RECOMMENDED DIRECTION"]=sections["RECOMMENDED DIRECTION"].replace(/^you,\s*/im,"");
-    if(result.status!=="completed" || !sources.length || HEADINGS.some(key=>!sections[key])){await fail(sql,job);return {status:502,body:{ok:false,message:"Compass could not finish a complete, sourced report. Your answers are safe. Please try again."}};}
+    if(result.status!=="completed" || !sources.length || HEADINGS.some(key=>!sections[key])){console.warn("Compass research incomplete",{status:result.status,sourceCount:sources.length,sectionCount:HEADINGS.filter(key=>sections[key]).length,elapsedMs:Date.now()-started});await fail(sql,job);return {status:502,body:{ok:false,message:"Compass could not finish a complete, sourced report. Your answers are safe. Please try again."}};}
     const researchedAt=new Date().toISOString();
     const parentSummary=sections["PARENT SUMMARY"];
     const collegeRecommendation=sections["COURSES AND COLLEGES"];
@@ -78,10 +82,11 @@ async function runResearch(sql,job,id,firstName,evidence,draft,ownerCopy){
     // cannot turn a completed report into a failed research request.
     if(ownerCopy)try{await deliverOne(sql,{sessionId:id,reportId:record.reportId});}
     catch(e){console.error("Compass owner copy delivery deferred",e.name);}
+    console.info("Compass research completed",{elapsedMs:Date.now()-started});
     return {status:200,body:{ok:true,...record}};
   }catch(error){
     try{await fail(sql,job);}catch(e){console.error("Compass lease cleanup failed",e.name);}
-    console.error("Compass research failed",error.name);
+    console.error("Compass research failed",{name:error.name,elapsedMs:Date.now()-started});
     return {status:error.name==="TimeoutError"||error.name==="AbortError"?504:500,body:{ok:false,message:"Compass research did not complete. Your saved answers and report allowance are unchanged."}};
   }
 }
@@ -120,8 +125,10 @@ module.exports=async(req,res)=>{
     await sql`UPDATE compass_sessions SET data=${JSON.stringify(draft)}::jsonb,status='in_progress',updated_at=NOW() WHERE id=${id}`;
     stage="research";
     const ownerCopy=ownerConsent(body)?{email:rows[0].email,consentedAt:new Date().toISOString()}:null;
-    const outcome=await runResearch(sql,job,id,firstName,evidence,draft,ownerCopy);
-    return json(res,outcome.status,outcome.body);
+    // Keep the bounded invocation alive independently of the browser connection.
+    // The claim and draft are committed before acknowledging; GET reads the durable ledger.
+    waitUntil(runResearch(sql,job,id,firstName,evidence,draft,ownerCopy));
+    return json(res,202,{ok:true,code:"RESEARCH_RUNNING",message:"Compass is preparing your report. You can leave and return to My Compass to check it."});
   }catch(error){
     if(sql&&job?.jobId)try{await fail(sql,job);}catch(e){console.error("Compass lease cleanup failed",e.name);}
     console.error("Compass research initiation failed",{stage,name:error.name,code:typeof error.code==="string"&&/^[A-Z0-9_]{1,40}$/.test(error.code)?error.code:undefined,detail:stage.startsWith("background")?String(error.message||"").slice(0,300):undefined});
