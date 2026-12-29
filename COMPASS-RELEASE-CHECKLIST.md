@@ -68,6 +68,11 @@ Check the provider's delivery/bounce logs and reconcile outbox records when need
 - [x] Mocked test reproduces slow-provider acknowledgment failure and verifies queued research, existing duplicate protection, saved report, consented email and browser transport-error recovery.
 - [ ] Validate on the actual preview with Nikhil's existing assessment, including refresh/reopen, research timeout/retry, delivery and report allowance. Background execution is limited by the existing function deadline; an expired lease remains retryable. Review runtime logs to confirm the underlying failure if it recurs.
 
+## Deployment dependency incident — 29 Dec 2026
+- [x] Vercel runtime log confirmed `Cannot find module '@vercel/functions'` at /api/compass/recommend. The root manifest declared the package but the nested API manifest omitted it.
+- [x] Declare the dependency in both manifests. Load the background-worker helper only when starting new research; a missing dependency returns a controlled 503 without claiming any report or preventing saved-report access. Regression test reproduces the missing-module crash and verifies both manifests and safe failure.
+- [ ] Confirm the deployed function loads the dependency, sign-in works, and the existing Nikhil assessment completes successfully. The original browser sign-in transport error still needs its own request-link log if it recurs.
+
 ## Remaining production blockers
 - [ ] Restrict old public prototype routes; never expose simulated-payment shortcuts in production. Keep public CTA in launch-notification mode.
 - [ ] Verify actual Razorpay test webhook, confirmed payment/refund and recovery across database and provider; then live configuration and controlled owner-approved purchase. Current deployed configuration intentionally remains test-only.

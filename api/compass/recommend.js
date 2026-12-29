@@ -3,7 +3,6 @@ const {createHmac}=require("node:crypto");
 const {ledger,state,claim,complete,fail}=require("./_research");
 const {consent:ownerConsent,deliverOne}=require("./_owner-report");
 const {authenticate,sameOrigin}=require("./_auth");
-const {waitUntil}=require("@vercel/functions");
 const HEADINGS=["RECOMMENDED DIRECTION","WHY THIS FITS YOU","ALTERNATIVE PATHWAY","COURSES AND COLLEGES","YOUR ACTION PLAN","BEFORE YOU COMMIT","PARENT SUMMARY"];
 function plainReport(value){
   return String(value||"").replace(/https?:\/\/[^\s]+|[^ \n]+/g,word=>/^https?:\/\//i.test(word)?word:word.replace(/\*{1,3}|_{2,3}|`/g,""))
@@ -117,6 +116,16 @@ module.exports=async(req,res)=>{
     if(evidence.length>16000) return json(res,400,{ok:false,message:"Please shorten your evidence."});
     if(!process.env.OPENAI_API_KEY){console.error("Compass configuration: OPENAI_API_KEY is missing");return json(res,503,{ok:false,code:"COMPASS_UNAVAILABLE",message:"Compass is temporarily unavailable. Your answers are safe. Please try again later."});}
     if(!body.answers||typeof body.answers!=="object"||Array.isArray(body.answers)||JSON.stringify(body.answers).length>200000)return json(res,400,{ok:false,message:"Save your assessment before starting research."});
+    // Load the worker helper only for new research, never for saved-report access.
+    // Both root and API package manifests declare the runtime dependency.
+    let waitUntil;
+    try{
+      ({waitUntil}=require("@vercel/functions"));
+      if(typeof waitUntil!=="function")throw Error("Background helper unavailable");
+    }catch(error){
+      console.error("Compass research worker unavailable",{name:error.name,code:error.code==="MODULE_NOT_FOUND"?error.code:undefined});
+      return json(res,503,{ok:false,code:"RESEARCH_UNAVAILABLE",message:"Compass research is temporarily unavailable. Your saved assessment and report allowance are unchanged. Please try again later."});
+    }
     stage="claim";
     job=await claim(sql,rows[0],firstName,body.evidence);
     if(!job.jobId)return json(res,job.status,job.body);
