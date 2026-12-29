@@ -16,7 +16,7 @@ button.addEventListener("click",async()=>{
     ["evolveCompassSlice1","evolveCompassSlice1Index","evolveCompassView","evolveCompassPaid","evolveCompassStep2","evolveCompassStep3","evolveCompassStep4","evolveCompassStep5"].forEach(key=>localStorage.removeItem(key));
     localStorage.setItem("evolveCompassSlice1",JSON.stringify(restored));
     localStorage.setItem("evolveCompassSlice1Index",String(Math.max(0,Math.min(index,4))));
-    title.textContent="Your Compass is ready.";message.textContent="Opening your Compass…";
-    location.replace("app.html?resume=1");
+    title.textContent="Opening your Compass…";message.textContent="Checking your saved progress.";button.hidden=true;
+    location.replace("app.html?resume=1&verified=1");
   }catch(err){title.textContent="We could not continue your Compass.";message.textContent=err.message||"Please request a new link.";button.disabled=false;}
 });

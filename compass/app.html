@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../v2.css">
-<link rel="stylesheet" href="app.css?v=release-auth2">
+<link rel="stylesheet" href="app.css?v=release-return4">
 </head>
 <body class="compass-app">
 <header class="compass-header">
@@ -23,7 +23,22 @@
 </header>
 
 <main>
-  <section id="welcomeView" class="app-view active">
+  <section id="loadingView" class="app-view active">
+    <div class="app-container auth-container">
+      <div class="auth-card centered compass-loading-card">
+        <div id="compassLoadingSpinner" class="compass-loading-spinner" aria-hidden="true"></div>
+        <div role="status" aria-live="polite">
+          <h1 id="compassLoadingTitle">Opening your Compass…</h1>
+          <p id="compassLoadingMessage">Checking your saved progress.</p>
+        </div>
+        <div id="compassLoadingActions" class="compass-loading-actions" hidden>
+          <button id="compassLoadingRetry" class="primary-btn" type="button">Try again →</button>
+          <button id="compassLoadingSignIn" class="secondary-btn" type="button">Request a new secure link</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="welcomeView" class="app-view">
     <div class="app-container intro-grid">
       <div>
         <p class="eyebrow">BEFORE COLLEGE · COMPASS</p>
@@ -430,6 +445,6 @@
     </div>
   </section>
 </main>
-<script src="app.js?v=release-research3"></script>
+<script src="app.js?v=release-return4"></script>
 </body>
 </html>

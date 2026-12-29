@@ -1302,3 +1302,12 @@ h1,h2,strong{font-family:var(--serif);font-weight:500}
 @media(max-width:480px){.compass-sample-cta a{display:flex;margin:10px 0}}
 
 .compass-save-status{display:inline-block;max-width:235px;text-align:right;font-size:11px;line-height:1.25;margin-right:10px}.compass-save-status[hidden]{display:none}@media(max-width:640px){.compass-save-status{max-width:120px;font-size:10px}}
+
+/* Keep the secure-link handoff in one quiet, consistent loading state. */
+.compass-loading-spinner{width:32px;height:32px;border:2px solid var(--line);border-top-color:#17201d;border-radius:50%;margin:0 auto 24px;animation:compass-loading 1s linear infinite}
+@keyframes compass-loading{to{transform:rotate(360deg)}}
+.compass-loading-card h1{font-size:clamp(32px,4vw,46px)}
+.compass-loading-card [role="status"] p{color:#5f6a64;font-size:17px;margin:0}
+.compass-loading-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:24px}
+.compass-loading-card [hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.compass-loading-spinner{animation:none}}

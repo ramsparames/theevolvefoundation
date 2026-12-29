@@ -71,7 +71,12 @@ Check the provider's delivery/bounce logs and reconcile outbox records when need
 ## Deployment dependency incident — 29 Dec 2026
 - [x] Vercel runtime log confirmed `Cannot find module '@vercel/functions'` at /api/compass/recommend. The root manifest declared the package but the nested API manifest omitted it.
 - [x] Declare the dependency in both manifests. Load the background-worker helper only when starting new research; a missing dependency returns a controlled 503 without claiming any report or preventing saved-report access. Regression test reproduces the missing-module crash and verifies both manifests and safe failure.
-- [ ] Confirm the deployed function loads the dependency, sign-in works, and the existing Nikhil assessment completes successfully. The original browser sign-in transport error still needs its own request-link log if it recurs.
+- [x] Owner confirmed the report is now displayed automatically after sign-in, and the consented owner copy was received. The earlier browser failure did not prevent saved-report access. The original browser sign-in transport error still needs its own request-link log if it recurs.
+
+## Secure-link return experience — 29 Dec 2026
+- [x] Keep a neutral loading view visible while checking the verified session; restore the current assessment and preload a matching completed report before opening Step 5. Do not briefly show the public welcome page or regenerate a completed report.
+- [x] Provide retry or fresh-link guidance if restoring the account/report fails; do not route a failed report status lookup to checkout. Regression tests cover direct entry, secure return, cache refresh, completed/pending research, reassessment, and interrupted lookups.
+- [ ] Owner smoke-test the revised secure-link return on the actual preview deployment; confirm the loading state leads directly to the previously saved report.
 
 ## Remaining production blockers
 - [ ] Restrict old public prototype routes; never expose simulated-payment shortcuts in production. Keep public CTA in launch-notification mode.

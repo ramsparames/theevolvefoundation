@@ -122,7 +122,7 @@ try{
 }
 
 const state = {
-  step: "welcome",
+  step: "loading",
   index: Number(localStorage.getItem(INDEX_KEY) || 0),
   answers: savedAnswers && typeof savedAnswers === "object" ? savedAnswers : {},
   name: "",
@@ -131,6 +131,7 @@ const state = {
 };
 
 const views = {
+  loading: document.getElementById("loadingView"),
   welcome: document.getElementById("welcomeView"),
   question: document.getElementById("questionView"),
   reflection: document.getElementById("reflectionView"),
@@ -159,6 +160,10 @@ function show(view){
   state.step=view;
   if(!compassArchiveSelection&&["question","reflection","payment","step2","step2Summary","step3","step3Summary","step4","step4Summary","step5"].includes(view))localStorage.setItem(VIEW_KEY,view);
   queueCompassAutosave();
+  if(view==="welcome"){
+    const container=document.getElementById("compassWelcomeAccount");
+    if(!container.dataset.mounted){container.dataset.mounted="true";compassHistoryPanel(container,{welcome:true});}
+  }
   if(view==="payment")updateCheckoutDisclosure();
   if(view==="auth"){
     const input=document.getElementById("nameInput");
@@ -3406,9 +3411,12 @@ async function compassVerifiedAccount(){
   const res=await fetch("../api/compass/session",{cache:"no-store"});
   if(res.status===401||res.status===404)return false;
   if(!res.ok)throw Error("Could not check your Compass account. Please try again.");
-  const payload=await res.json();const account=payload.session;
+  const payload=await res.json();
+  return payload.ok&&applyCompassAccount(payload.session);
+}
+function applyCompassAccount(account){
   const name=normalizeCompassName(account?.data?.__studentName||account?.name);
-  if(!payload.ok||!name||name.toLowerCase()!==compassFirstName().toLowerCase())return false;
+  if(!name||name.toLowerCase()!==compassFirstName().toLowerCase())return false;
   compassAccountStudent=name;state.email=account.email||"";
   if(account.data?.__paid===true)localStorage.setItem(PAYMENT_KEY,"true");else localStorage.removeItem(PAYMENT_KEY);
   return true;
@@ -3912,11 +3920,16 @@ document.getElementById("authForm")
    INITIALISE
    ------------------------------------------------------- */
 
-async function resumeFromSavedCompass(){
+async function resumeFromSavedCompass({account=null,preloadReport=false}={}){
   // Local storage is a draft cache, not proof of payment.
   localStorage.removeItem(PAYMENT_KEY);delete state.answers.__paid;
   let verified=false;
-  try{verified=await compassVerifiedAccount();}catch(e){/* free reflection remains available */}
+  if(account){
+    verified=applyCompassAccount(account);
+    if(!verified)throw Error("Could not restore your saved assessment.");
+  }else{
+    try{verified=await compassVerifiedAccount();}catch(e){if(preloadReport)throw e;/* free reflection remains available */}
+  }
   if(!verified){
     step5State={reviewed:false};localStorage.removeItem(STEP5_KEY);
     delete state.answers.__step5;
@@ -4058,6 +4071,13 @@ async function resumeFromSavedCompass(){
   if(state.answers.__needsRegistration===true&&preferredView&&preferredView!=="question"&&preferredView!=="reflection"){
     state.recoverOnly=false;state.authPurpose="register";state.saveReturnView="payment";show("auth");return;
   }
+  if(preloadReport&&verified&&(preferredView==="step5"||(!preferredView&&step5State.reviewed))){
+    await preloadCompassSavedReport();
+    if(compassCurrentReport()){openStep5();return;}
+  }
+  if(preloadReport&&!verified&&preferredView==="step5"){
+    const error=Error("Sign in again to access your saved report.");error.needsSignIn=true;throw error;
+  }
   if(preferredView==="question"){show("question");renderQuestion();document.getElementById("saveBtn").hidden=false;return;}
   if(preferredView==="reflection"){buildReflection();show("reflection");return;}
   if(preferredView==="payment"){if(localStorage.getItem(PAYMENT_KEY)==="true")compassUnlock();else show("payment");return;}
@@ -4192,6 +4212,20 @@ function compassCurrentReport(){
   const saved=step5State.research;
   return saved && saved.sections && typeof saved.parentSummary==="string" && typeof saved.receipt==="string" && Array.isArray(saved.sources) && typeof saved.researchedAt==="string" && (!saved.reportId||!saved.firstName||saved.firstName.toLowerCase()===compassFirstName().toLowerCase()) && compassEvidenceMatches(saved.fingerprint,compassResearchEvidence()) ? saved : null;
 }
+function matchingCompassReport(reports){
+  const evidence=compassResearchEvidence();
+  return [...reports].reverse().find(record=>compassEvidenceMatches(record.fingerprint,evidence)&&(!step5State.reassessmentDraft||record.reportId!==step5State.reassessmentBaseId));
+}
+async function preloadCompassSavedReport(){
+  if(compassCurrentReport())return;
+  const res=await fetch("../api/compass/recommend",{cache:"no-store"});
+  if(!res.ok){const error=Error("Could not check your saved report.");error.needsSignIn=res.status===401;throw error;}
+  const data=await res.json();
+  if(!Array.isArray(data.reports))throw Error("Could not check your saved report.");
+  compassAccountRunning=data.jobStatus==="running";
+  const matching=matchingCompassReport(data.reports);
+  if(matching)compassUseReport(matching);
+}
 function compassDraftSnapshot(){
   const step5={...step5State};
   if(step5.research?.reportId){step5.reportId=step5.research.reportId;delete step5.research;}
@@ -4218,16 +4252,41 @@ async function saveCompassDraft(){
   }catch(e){compassSaveStatus("Offline — answers saved on this device only.");}
   finally{compassAutoSaveBusy=false;if(compassAutoSavePending){compassAutoSavePending=false;queueCompassAutosave();}}
 }
+function showCompassLoading(){
+  document.getElementById("compassLoadingTitle").textContent="Opening your Compass…";
+  document.getElementById("compassLoadingMessage").textContent="Checking your saved progress.";
+  document.getElementById("compassLoadingSpinner").hidden=false;
+  document.getElementById("compassLoadingActions").hidden=true;
+  show("loading");
+}
+function compassLoadingFailure(error,retry){
+  document.getElementById("compassLoadingTitle").textContent=error.needsSignIn?"Sign in again":"We couldn’t open your Compass";
+  document.getElementById("compassLoadingMessage").textContent=error.needsSignIn?"Request a fresh secure link to access your saved assessment and reports.":"We couldn’t check your saved progress just now. Try again — you do not need to make another payment.";
+  document.getElementById("compassLoadingSpinner").hidden=true;
+  document.getElementById("compassLoadingActions").hidden=false;
+  const button=document.getElementById("compassLoadingRetry");button.hidden=Boolean(error.needsSignIn);button.onclick=retry;
+  document.getElementById("compassLoadingSignIn").onclick=()=>{state.recoverOnly=true;state.authPurpose="signin";state.saveReturnView="welcome";show("auth");};
+  show("loading");
+}
 async function restoreCompassAccount(){
+  if(compassRestoring)return;
+  compassRestoring=true;clearTimeout(compassAutoSaveTimer);compassArchiveSelection=null;
+  showCompassLoading();
   try{
-    const r=await fetch("../api/compass/session",{cache:"no-store"});if(!r.ok)throw Error("Sign in with your secure Compass link.");
-    const result=await r.json();const data=result.session?.data;if(!data||typeof data!=="object")throw Error("No saved assessment is available.");
-    compassRestoring=true;compassArchiveSelection=null;
+    const r=await fetch("../api/compass/session",{cache:"no-store"});
+    if(!r.ok){const error=Error("Could not restore Compass.");error.needsSignIn=r.status===401;throw error;}
+    const result=await r.json();const data=result.session?.data;if(!result.ok||!data||typeof data!=="object")throw Error("No saved assessment is available.");
     [KEY,INDEX_KEY,VIEW_KEY,PAYMENT_KEY,STEP2_KEY,STEP3_KEY,STEP4_KEY,STEP5_KEY].forEach(key=>localStorage.removeItem(key));
     state.answers={...data};state.index=Number(data.__compass_index)||0;state.name=result.session.name||"";state.email=result.session.email||"";
     step2State={index:0,answers:{}};step3State={course:"",colleges:[]};step4State={options:[]};step5State={reviewed:false};
-    persist();await resumeFromSavedCompass();
-  }catch(e){window.alert(e.message||"Could not restore your Compass.");}finally{compassRestoring=false;}
+    persist();await resumeFromSavedCompass({account:result.session,preloadReport:true});
+    if(new URLSearchParams(location.search).has("verified"))history.replaceState(null,"",location.pathname);
+  }catch(e){compassLoadingFailure(e,restoreCompassAccount);}finally{compassRestoring=false;}
+}
+async function resumeCompassReport(){
+  showCompassLoading();
+  try{await resumeFromSavedCompass({preloadReport:true});}
+  catch(e){compassLoadingFailure(e,resumeCompassReport);}
 }
 function compassUseReport(record){
   step5State={reviewed:true,reportSaved:true,research:record};
@@ -4263,7 +4322,7 @@ function compassHistoryPanel(container,{welcome=false,reportMenu=false}={}){
   const reconnect=()=>{
     if(!wasRunning||!panel.isConnected)return;
     const status=document.querySelector("#step5StudentGrid .compass-research-status");
-    if(!welcome&&state.step==="step5"&&status)status.textContent="Checking your report status. Your saved answers and report allowance are safe. You can return to My Compass at any time.";
+    if(!welcome&&state.step==="step5"&&status)status.textContent="Checking your saved report. If research has finished, your report will open automatically. You do not need to pay again.";
     setTimeout(load,5000);
   };
   async function load(){
@@ -4301,7 +4360,7 @@ function compassHistoryPanel(container,{welcome=false,reportMenu=false}={}){
         return;
       }
       if(!welcome&&!compassArchiveSelection&&!compassCurrentReport()){
-        const matching=[...reports].reverse().find(record=>compassEvidenceMatches(record.fingerprint,compassResearchEvidence())&&(!step5State.reassessmentDraft||record.reportId!==step5State.reassessmentBaseId));
+        const matching=matchingCompassReport(reports);
         if(matching){compassUseReport(matching);renderStep5();return;}
       }
       panel.replaceChildren();
@@ -4420,7 +4479,7 @@ function renderCompassRecommendation(grid){
   const button=document.createElement("button");button.type="button";button.className="primary-btn";button.id="compassGenerateBtn";button.textContent="Discover my direction →";
   const status=document.createElement("p");status.setAttribute("role","status");status.className="compass-research-status";
   button.disabled=true;
-  if(compassAccountRunning){button.dataset.blocked="true";button.textContent="Checking report status…";check.disabled=true;ownerCheck.disabled=true;status.textContent="Checking your saved report. You can return to My Compass at any time.";}
+  if(compassAccountRunning){button.dataset.blocked="true";button.textContent="Checking report status…";check.disabled=true;ownerCheck.disabled=true;status.textContent="Checking your saved report. It will open automatically when ready. You can return to My Compass at any time.";}
   check.addEventListener("change",()=>{button.disabled=!check.checked||button.dataset.blocked==="true"||compassResearchBusy;});
   button.addEventListener("click",async()=>{
     if(!check.checked||compassResearchBusy||button.dataset.blocked==="true")return;
@@ -4484,7 +4543,6 @@ function init(){
   input.addEventListener("input",()=>{document.getElementById("welcomeNameError").textContent="";});
   const viewButton=document.getElementById("viewSavedCompassBtn");
   if(viewButton){viewButton.classList.add("hidden");}
-  compassHistoryPanel(document.getElementById("compassWelcomeAccount"),{welcome:true});
   const signIn=document.getElementById("compassSignInBtn");signIn.addEventListener("click",()=>{state.recoverOnly=true;state.authPurpose="signin";state.saveReturnView="welcome";show("auth");});
   const localResume=document.getElementById("compassLocalResume");const hasDraft=Boolean(state.answers.__studentName)&&!saved;
   localResume.hidden=!hasDraft;
@@ -4492,9 +4550,13 @@ function init(){
   document.getElementById("authBackBtn").addEventListener("click",()=>{const view=state.authPurpose==="register"?"reflection":state.saveReturnView||"welcome";state.recoverOnly=false;state.authPurpose="";if(view==="reflection")buildReflection();show(view);});
   const reload=performance.getEntriesByType("navigation")[0]?.type==="reload";
   if(params.get("checkout")==="1"&&state.answers.__compass_view==="payment"&&state.answers.__paid!==true){localStorage.removeItem(PAYMENT_KEY);resumeFromSavedCompass();return;}
-  if(params.get("resume")==="1"||(reload&&state.answers.__studentName)){
-    resumeFromSavedCompass();
+  if(params.get("resume")==="1"){
+    if(params.get("verified")==="1"||!state.answers.__studentName)restoreCompassAccount();
+    else resumeCompassReport();
+    return;
   }
+  if(reload&&state.answers.__studentName){resumeFromSavedCompass();return;}
+  show("welcome");
 
 }
 
