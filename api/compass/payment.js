@@ -14,7 +14,7 @@ function providerConfig(env=process.env){
   if(env.VERCEL_ENV!=="production")return testConfig(env);
   // A separate, explicit launch gate. A live key by itself cannot start real checkout.
   const key=env.RAZORPAY_KEY_ID,secret=env.RAZORPAY_KEY_SECRET,webhookSecret=env.RAZORPAY_WEBHOOK_SECRET;
-  return env.COMPASS_PRODUCTION_DATA_VERIFIED==="true"&&typeof key==="string"&&key.startsWith("rzp_live_")&&secret&&webhookSecret&&webhookSecret!==secret?{key,secret,mode:"live",webhookSecret}:null;
+  return env.COMPASS_PRODUCTION_DATA_VERIFIED==="true"&&env.COMPASS_DATABASE_URL&&env.COMPASS_DATABASE_URL!==env.DATABASE_URL&&typeof key==="string"&&key.startsWith("rzp_live_")&&secret&&webhookSecret&&webhookSecret!==secret?{key,secret,mode:"live",webhookSecret}:null;
 }
 function paymentConfig(env=process.env){const config=providerConfig(env);return config?.mode==="live"&&(env.COMPASS_LIVE_PAYMENTS_ENABLED!=="true"||env.COMPASS_PRIVACY_APPROVED!=="true"||env.COMPASS_PUBLIC_APP_ENABLED!=="true")?null:config;}
 function equalHex(expected,signature){return typeof signature==="string"&&/^[a-f0-9]{64}$/i.test(signature)&&timingSafeEqual(expected,Buffer.from(signature,"hex"));}
@@ -74,7 +74,7 @@ async function applyPayment(sql,config,row,outcome){
     await sql`WITH flagged AS (
       UPDATE compass_payment_orders SET payment_status=${outcome.status},payment_id=coalesce(payment_id,${p.id}),amount_refunded=greatest(amount_refunded,${Number(p.amount_refunded||0)}),updated_at=now()
       WHERE mode=${mode} AND session_id=${id} AND order_id=${order} RETURNING session_id
-    ) UPDATE compass_research_ledger SET grant_kind=${outcome.status},updated_at=now() WHERE session_id IN (SELECT session_id FROM flagged)`;
+    ) UPDATE compass_research_ledger SET grant_kind=${outcome.status},job_status=CASE WHEN job_status='running' THEN 'failed' ELSE job_status END,lease_until=NULL,updated_at=now() WHERE session_id IN (SELECT session_id FROM flagged)`;
   }
   return {status:outcome.status};
 }
@@ -129,6 +129,7 @@ async function handler(req,res){
     const sql=getSql(),account=await authenticate(sql,req);
     if(!account)return json(res,401,{ok:false,message:"Verify your email before checkout."});
     const id=String(account.id),body=await parseBody(req);
+    if(body.assessmentId!==id)return json(res,409,{ok:false,code:"ASSESSMENT_CHANGED",message:"Your Compass account changed. Sign in again before checkout."});
     if(body.action==="create"&&!active)return json(res,503,{ok:false,message:"New Compass purchases are paused. You can still check an existing payment."});
     if(!["create","verify","recover"].includes(body.action))return json(res,400,{ok:false,message:"Invalid payment action."});
     if(!await rateLimit(sql,req,"payment",id,40,180))return json(res,429,{ok:false,message:"Please wait before checking payment again."});

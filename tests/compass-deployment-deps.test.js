@@ -13,7 +13,7 @@ const mocks={
  vm.runInNewContext(fs.readFileSync('api/compass/recommend.js','utf8'),{module:mod,require:n=>{if(n==='@vercel/functions')throw Object.assign(Error("Cannot find module '@vercel/functions'"),{code:'MODULE_NOT_FOUND'});return mocks[n]||require(n)},process:{env:{OPENAI_API_KEY:'mock'}},console,Buffer,Date});
  const res={};await mod.exports({method:'GET'},res);
  assert.equal(res.status,200,'Saved report access should survive a missing research dependency');
- const requested={};await mod.exports({method:'POST',body:{studentName:'Nikhil',consent:true,evidence:{test:true},answers:{__studentName:'Nikhil'}}},requested);
+ const requested={};await mod.exports({method:'POST',body:{assessmentId:account.id,studentName:'Nikhil',consent:true,evidence:{test:true},answers:{__studentName:'Nikhil'}}},requested);
  assert.equal(requested.status,503);assert.equal(requested.body.ok,false);
  assert.equal(claims,0,'Do not start or reserve research if the worker is unavailable');
  // Both manifests can be selected by build tooling. Require the exact same declaration.

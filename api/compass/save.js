@@ -10,7 +10,10 @@ module.exports=async(req,res)=>{
     const sql=getSql();
     const account=await authenticate(sql,req);
     if(!account)return json(res,401,{ok:false,message:"Please sign in to save Compass."});
-    const id=account.id,entry=await ledger(sql,account);
+    const id=account.id;
+    if(body.assessmentId!==String(id))return json(res,409,{ok:false,code:"ASSESSMENT_CHANGED",message:"Your browser changed Compass accounts. Sign in again before saving."});
+    const entry=await ledger(sql,account);
+    body.answers.__assessmentId=String(id);
     const info=state(entry);
     body.answers.__paid=paidAccess(entry);
     // Browser input cannot import a report or manufacture a legacy receipt.

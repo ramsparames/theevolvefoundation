@@ -24,7 +24,7 @@ const fetch=async(url,req)=>{
 const moduleMock={exports:{}};
 vm.runInNewContext(fs.readFileSync('api/compass/payment.js','utf8'),{module:moduleMock,require:n=>n==='node:crypto'?crypto:n==='./_lib'?{getSql:()=>sql,json:(res,status,body)=>{assert.equal(res.status,undefined,"Response already sent");Object.assign(res,{status,body});},parseBody:async req=>req.body,readRaw:async req=>req.raw}:n==='./_research'?{ledger:async()=>({grant_kind:grantKind,reports}),paidAccess:x=>x.grant_kind==='test_purchase'}:n==='./_auth'?{authenticate:async()=>authorized?account:null,sameOrigin:()=>true,rateLimit:async()=>true}:require(n),Buffer,Date,console,AbortSignal,fetch,process:{env}});
 const handler=moduleMock.exports;
-async function post(body){const response={};await handler({method:'POST',headers:{},body},response);return response;}
+async function post(body){const response={};await handler({method:'POST',headers:{},body:{assessmentId:account.id,...body}},response);return response;}
 async function event(id,event='payment.captured',valid=true){
  const raw=Buffer.from(JSON.stringify({event,payload:{payment:{entity:{id:'pay_mock',order_id:'order_mock'}}}}));
  const sig=crypto.createHmac('sha256',valid?'webhook-secret':'incorrect').update(raw).digest('hex');
@@ -32,6 +32,7 @@ async function event(id,event='payment.captured',valid=true){
 }
 (async()=>{
  authorized=false;assert.equal((await post({action:'create'})).status,401);authorized=true;
+ assert.equal((await post({action:'create',assessmentId:'another-student'})).status,409);assert.equal(ordersCreated,0);
  let r=await post({action:'create'});assert.equal(r.body.orderId,'order_mock');assert.equal(ordersCreated,1);
  r=await post({action:'create'});assert.equal(r.body.orderId,'order_mock');assert.equal(ordersCreated,1);
  const payment={id:'pay_mock',order_id:'order_mock',amount:99900,currency:'INR',status:'authorized',captured:false,amount_refunded:0};

@@ -47,7 +47,8 @@ async function authenticate(sql,req){
   const raw=rawCookie(req);if(!raw)return null;
   await ensureAuth(sql);
   const rows=await sql`SELECT s.* FROM compass_auth_sessions a JOIN compass_sessions s ON s.id=a.assessment_id
-    WHERE a.token_hash=${hash(raw)} AND a.scope=${scope()} AND a.expires_at>now() AND a.revoked_at IS NULL AND s.verified_at IS NOT NULL AND s.assessment_scope=a.scope LIMIT 1`;
+    WHERE a.token_hash=${hash(raw)} AND a.scope=${scope()} AND a.expires_at>now() AND a.revoked_at IS NULL AND s.verified_at IS NOT NULL AND s.assessment_scope=a.scope
+    AND (a.scope<>'production' OR (s.privacy_consent_version='compass-adult-pilot-v1' AND s.privacy_consented_at IS NOT NULL)) LIMIT 1`;
   return rows[0]||null;
 }
 async function consume(sql,raw){
@@ -56,7 +57,8 @@ async function consume(sql,raw){
   const bearer=token();
   const rows=await sql`WITH verified AS (
     UPDATE compass_sessions SET magic_token_hash=NULL,magic_expires_at=NULL,magic_scope=NULL,verified_at=coalesce(verified_at,now()),assessment_scope=coalesce(assessment_scope,${scope()}),updated_at=now()
-    WHERE magic_token_hash=${hash(raw)} AND magic_expires_at>now() AND magic_scope=${scope()} AND (assessment_scope=${scope()} OR (assessment_scope IS NULL AND ${scope()==="preview"})) RETURNING *
+    WHERE magic_token_hash=${hash(raw)} AND magic_expires_at>now() AND magic_scope=${scope()} AND (assessment_scope=${scope()} OR (assessment_scope IS NULL AND ${scope()==="preview"}))
+      AND (${scope()!=="production"} OR (privacy_consent_version='compass-adult-pilot-v1' AND privacy_consented_at IS NOT NULL)) RETURNING *
   ), issued AS (
     INSERT INTO compass_auth_sessions(token_hash,assessment_id,scope,expires_at)
     SELECT ${hash(bearer)},id,${scope()},now()+interval '30 days' FROM verified RETURNING assessment_id

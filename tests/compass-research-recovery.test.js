@@ -13,7 +13,7 @@ const moduleMock={exports:{}};
 const fetch=async()=>{providerCalls++;return new Promise(resolve=>{finishProvider=resolve})};
 vm.runInNewContext(fs.readFileSync('api/compass/recommend.js','utf8'),{module:moduleMock,require:n=>n==='node:crypto'?require(n):n==='./_lib'?{getSql:()=>sql,parseBody:async req=>req.body,json:(res,status,body)=>Object.assign(res,{status,body})}:n==='./_research'?research:n==='./_owner-report'?{consent:x=>x.ownerReportConsent===true,deliverOne:async(_,args)=>{if(args.reportId)sent++;}}:n==='./_auth'?{authenticate:async()=>account,sameOrigin:()=>true}:n==='@vercel/functions'?{waitUntil:promise=>pending.push(promise)}:require(n),process:{env:{OPENAI_API_KEY:'mock'}},fetch,AbortSignal,Date,console,Buffer});
 const handler=moduleMock.exports;
-const body={studentName:"Nikhil",consent:true,ownerReportConsent:true,evidence:{context:{education:"Commerce"}},answers:{__studentName:"Nikhil"}};
+const body={assessmentId:account.id,studentName:"Nikhil",consent:true,ownerReportConsent:true,evidence:{context:{education:"Commerce"}},answers:{__studentName:"Nikhil"}};
 async function request(method,body){const res={};await handler({method,body},res);return res;}
 (async()=>{
  const first=await Promise.race([request('POST',body),new Promise(resolve=>setTimeout(()=>resolve({status:"blocked-until-provider-finishes"}),80))]);

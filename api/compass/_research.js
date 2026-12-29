@@ -96,7 +96,9 @@ async function complete(sql,job,report,ownerCopy=null){
     UPDATE compass_research_ledger SET reports=reports||${JSON.stringify([record])}::jsonb,
       first_completed_at=coalesce(first_completed_at,now()),expires_at=coalesce(expires_at,now()+interval '90 days'),
       job_status='completed',lease_until=NULL,updated_at=now()
-    WHERE session_id=${job.id} AND job_id=${job.jobId} AND job_status='running' AND jsonb_array_length(reports)<report_limit
+    WHERE session_id=${job.id} AND job_id=${job.jobId} AND job_status='running' AND lease_until>now()
+      AND ((grant_kind='purchase' AND ${process.env.VERCEL_ENV==='production'}) OR (grant_kind='test_purchase' AND ${previewEnabled()}))
+      AND jsonb_array_length(reports)<report_limit
     RETURNING session_id,jsonb_array_length(reports) AS report_number
   ), queued AS (
     INSERT INTO compass_owner_report_outbox(report_id,session_id,report_number,account_email,consent_version,consented_at,delivery_environment)

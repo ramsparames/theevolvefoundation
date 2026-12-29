@@ -104,14 +104,18 @@ module.exports=async(req,res)=>{
       const draftStudentName=reportName(data.__studentName);
       const result=state(await ledger(sql,rows[0]));
       // Retry one eligible notification after an earlier provider failure.
-      try{await deliverOne(sql,{sessionId:id});}catch(e){console.error("Compass owner copy delivery deferred",e.name);}
-      return json(res,200,{...result,draftStudentName,hasDraft:Boolean(draftStudentName)});
+      try{
+        const {waitUntil}=require("@vercel/functions");
+        if(typeof waitUntil==="function")waitUntil(deliverOne(sql,{sessionId:id}).catch(e=>console.error("Compass owner copy delivery deferred",e.name)));
+      }catch(e){console.error("Compass owner copy retry deferred",e.name);}
+      return json(res,200,{...result,assessmentId:String(id),draftStudentName,hasDraft:Boolean(draftStudentName)});
     }
     stage="validate";
     const body=await parseBody(req);
+    if(body.assessmentId!==String(id))return json(res,409,{ok:false,code:"ASSESSMENT_CHANGED",message:"Your Compass account changed. Sign in again to prepare your report."});
     const firstName=reportName(body.studentName);
     if(!firstName||firstName.toLowerCase()!==reportName(account.name).toLowerCase())return json(res,400,{ok:false,message:"The student name must match the verified assessment."});
-    if(body.consent!==true || !body.evidence || typeof body.evidence!=="object") return json(res,400,{ok:false,message:"Evidence and consent are required."});
+    if(body.consent!==true || !body.evidence || typeof body.evidence!=="object" || Array.isArray(body.evidence)) return json(res,400,{ok:false,message:"Evidence and consent are required."});
     const evidence=JSON.stringify(body.evidence);
     if(evidence.length>16000) return json(res,400,{ok:false,message:"Please shorten your evidence."});
     if(!process.env.OPENAI_API_KEY){console.error("Compass configuration: OPENAI_API_KEY is missing");return json(res,503,{ok:false,code:"COMPASS_UNAVAILABLE",message:"Compass is temporarily unavailable. Your answers are safe. Please try again later."});}
@@ -129,7 +133,7 @@ module.exports=async(req,res)=>{
     stage="claim";
     job=await claim(sql,rows[0],firstName,body.evidence);
     if(!job.jobId)return json(res,job.status,job.body);
-    const draft={...body.answers,__paid:true,__studentName:firstName,__step5:{reviewed:true,reportSaved:false,pendingJobId:job.jobId}};
+    const draft={...body.answers,__assessmentId:String(id),__paid:true,__studentName:firstName,__step5:{reviewed:true,reportSaved:false,pendingJobId:job.jobId}};
     stage="save-draft";
     await sql`UPDATE compass_sessions SET data=${JSON.stringify(draft)}::jsonb,status='in_progress',updated_at=NOW() WHERE id=${id}`;
     stage="research";

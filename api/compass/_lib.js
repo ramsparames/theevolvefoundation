@@ -1,10 +1,18 @@
 const crypto = require("node:crypto");
 const { neon } = require("@neondatabase/serverless");
 
-function getSql(){
-  if(!process.env.DATABASE_URL) throw new Error("Compass database is not configured.");
-  return neon(process.env.DATABASE_URL);
+function databaseUrl(env=process.env){
+  // Production must never silently inherit the preview or marketing database.
+  if(env.VERCEL_ENV==="production"){
+    if(env.COMPASS_PRODUCTION_DATA_VERIFIED!=="true"||!env.COMPASS_DATABASE_URL)throw Error("Compass production database is not approved.");
+    if(env.DATABASE_URL&&env.COMPASS_DATABASE_URL===env.DATABASE_URL)throw Error("Compass requires a dedicated production database.");
+    return env.COMPASS_DATABASE_URL;
+  }
+  const url=env.COMPASS_DATABASE_URL||env.DATABASE_URL;
+  if(!url)throw Error("Compass database is not configured.");
+  return url;
 }
+function getSql(){return neon(databaseUrl());}
 function json(res,status,body){
   res.statusCode=status;
   res.setHeader("Content-Type","application/json; charset=utf-8");
@@ -30,4 +38,4 @@ function hash(value){return crypto.createHash("sha256").update(value).digest("he
 function cookie(name,value,maxAge){
   return `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 }
-module.exports={getSql,json,parseBody,readRaw,normalizeEmail,token,hash,cookie};
+module.exports={databaseUrl,getSql,json,parseBody,readRaw,normalizeEmail,token,hash,cookie};

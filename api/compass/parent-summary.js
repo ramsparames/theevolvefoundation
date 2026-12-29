@@ -1,4 +1,4 @@
-const {authenticate,sameOrigin,rateLimit}=require("./_auth");
+const {authenticate,sameOrigin,rateLimit,origin:appOrigin}=require("./_auth");
 
 const {
   json,
@@ -7,7 +7,6 @@ const {
   getSql
 }=require("./_lib");
 
-const {createHmac,timingSafeEqual}=require("node:crypto");
 const {ledger,state}=require("./_research");
 
 function plainReport(value){
@@ -90,41 +89,29 @@ module.exports=async(req,res)=>{
     if(!sameOrigin(req))return json(res,403,{ok:false,message:"Invalid request."});
     const sql=getSql(),account=await authenticate(sql,req);
     if(!account)return json(res,401,{ok:false,message:"Sign in before sharing your Compass report."});
-    const id=account.id,rows=[account];
-    if(!await rateLimit(sql,req,"parent-report",String(id),6,30))return json(res,429,{ok:false,message:"Too many sharing requests. Please try later."});
-    const parentSummary=body.parentSummary;
-    const sources=body.sources;
-    const researchedAt=body.researchedAt;
-    const receipt=body.receipt;
-    if(!process.env.OPENAI_API_KEY || typeof parentSummary!=="string" || !parentSummary.trim() || parentSummary.length>10000 || !Array.isArray(sources) || !sources.length || typeof researchedAt!=="string" || typeof receipt!=="string" || !/^[a-f0-9]{64}$/.test(receipt)){
-      return json(res,409,{ok:false,message:"Prepare your Compass recommendation before sharing it."});
+    const id=String(account.id);
+    if(body.assessmentId!==id)return json(res,409,{ok:false,code:"ASSESSMENT_CHANGED",message:"Your Compass account changed. Sign in again to share your report."});
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parentEmail)||parentEmail.length>254)return json(res,400,{ok:false,message:"Please enter a valid parent email address."});
+    if(!await rateLimit(sql,req,"parent-report",id,6,30))return json(res,429,{ok:false,message:"Too many sharing requests. Please try later."});
+    const history=state(await ledger(sql,account));
+    // Report IDs are selectors, not credentials. Only records in this authenticated
+    // account can be shared, even after a refund or research-key rotation.
+    const stored=history.reports.find(report=>typeof body.reportId==="string"&&report.reportId===body.reportId);
+    if(!stored||typeof stored.parentSummary!=="string"||typeof stored.sections?.["COURSES AND COLLEGES"]!=="string"||!Array.isArray(stored.sources)||!stored.sources.length||typeof stored.researchedAt!=="string"){
+      return json(res,409,{ok:false,message:"Open a saved Compass report before sharing it."});
     }
-    const version=body.receiptVersion===2?2:1;
-    const suppliedCollege=typeof body.collegeRecommendation==="string"?body.collegeRecommendation:"";
-    if(suppliedCollege.length>16000)return json(res,400,{ok:false,message:"College recommendation is too long."});
-    const signedFields=[id,researchedAt,parentSummary,sources];
-    if(version===2)signedFields.push(suppliedCollege);
-    const expected=createHmac("sha256",process.env.OPENAI_API_KEY).update(JSON.stringify(signedFields)).digest("hex");
-    if(!timingSafeEqual(Buffer.from(expected,"hex"),Buffer.from(receipt,"hex"))){
-      return json(res,409,{ok:false,message:"Please prepare a fresh Compass recommendation before sharing it."});
-    }
-    let collegeRecommendation=suppliedCollege;
-    if(version===1){
-      const history=state(await ledger(sql,rows[0]));
-      const stored=history.reports.find(report=>report.receipt===receipt);
-      if(!stored||stored.receipt!==receipt||stored.parentSummary!==parentSummary||typeof stored.sections?.["COURSES AND COLLEGES"]!=="string"){
-        return json(res,409,{ok:false,message:"Save your Compass report to your account before sharing the college recommendation."});
-      }
-      collegeRecommendation=stored.sections["COURSES AND COLLEGES"];
-    }
-    const studentName=(String(body.reportStudentName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
-    const studentEmail=normalizeEmail(rows[0].email);
+    const parentSummary=stored.parentSummary;
+    const sources=stored.sources.filter(source=>/^https?:\/\//i.test(source.url||""));
+    const researchedAt=stored.researchedAt;
+    const collegeRecommendation=stored.sections["COURSES AND COLLEGES"];
+    const studentName=(String(stored.firstName||account.name||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
+    const studentEmail=normalizeEmail(account.email);
     const course="";
     const colleges=[];
     const note=String(body.note||"").trim().slice(0,1000);
     const firstName=(studentName.trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
     let personalSummary=plainReport(parentSummary);
-    const originalName=(String(body.originalReportName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
+    const originalName=(String(stored.firstName||"").trim().split(/\s+/)[0]||"").replace(/[^\p{L}\p{M}'’-]/gu,"").slice(0,60);
     if(originalName&&originalName!==firstName){
       const escaped=originalName.replace(/[.*+?^$()|[\]\\{}]/g,"\\$&");
       personalSummary=personalSummary.replace(new RegExp("(^|[^\\p{L}\\p{M}])"+escaped+"(?=$|[^\\p{L}\\p{M}])","gu"),(_,prefix)=>prefix+(firstName||"your child"));
@@ -182,8 +169,8 @@ module.exports=async(req,res)=>{
     }
 
     const origin=
-      process.env.APP_ORIGIN ||
-      `https://${req.headers.host}`;
+      appOrigin(req);
+    if(!origin)return json(res,503,{ok:false,message:"Compass email is not configured."});
 
     const greeting=
       studentName
@@ -301,7 +288,7 @@ module.exports=async(req,res)=>{
             "Content-Type":
               "application/json"
           },
-          body:JSON.stringify(payload)
+          body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)
         }
       );
 
@@ -327,7 +314,7 @@ module.exports=async(req,res)=>{
   }
   catch(error){
 
-    console.error(error);
+    console.error("Compass parent sharing failed",error.name);
 
     return json(
       res,
@@ -335,8 +322,7 @@ module.exports=async(req,res)=>{
       {
         ok:false,
         message:
-          error.message||
-          "Unable to send Compass snapshot."
+          "Unable to send Compass snapshot. Please try again."
       }
     );
 

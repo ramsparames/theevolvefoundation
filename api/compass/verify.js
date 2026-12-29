@@ -14,6 +14,6 @@ module.exports=async(req,res)=>{
     const session=verified.session;
     await revoke(sql,req);
     res.setHeader("Set-Cookie",authCookie(verified.bearer));
-    return json(res,200,{ok:true,answers:{...(typeof session.data==="string"?JSON.parse(session.data):session.data),__paid:paidAccess(await ledger(sql,session))},name:session.name,email:session.email});
+    return json(res,200,{ok:true,answers:{...(typeof session.data==="string"?JSON.parse(session.data):session.data),__assessmentId:String(session.id),__paid:paidAccess(await ledger(sql,session))},name:session.name,email:session.email});
   }catch(e){console.error("Compass verification failed",e.name);return json(res,500,{ok:false,message:"Unable to continue Compass. Please request a new link."});}
 };

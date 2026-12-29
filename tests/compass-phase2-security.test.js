@@ -1,0 +1,54 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const A={id:'a1234567-1234-1234-1234-123456789abc',name:'Asha',email:'asha-a@example.test',data:{__studentName:'Asha'}};
+const B={id:'b1234567-1234-1234-1234-123456789abc',name:'Asha',email:'asha-b@example.test',data:{__studentName:'Asha'}};
+const response=(res,status,body)=>Object.assign(res,{status,body});
+function load(name,requires={},extras={}){
+ const module={exports:{}};
+ vm.runInNewContext(fs.readFileSync('api/compass/'+name+'.js','utf8'),{module,require:n=>requires[n]||require(n),process:{env:{VERCEL_ENV:'preview',RESEND_API_KEY:'test'}},Buffer,Date,URL,AbortSignal,console,...extras});
+ return module.exports;
+}
+(async()=>{
+ const lib=load('_lib',{'@neondatabase/serverless':{neon:()=>{throw Error('Unexpected real connection')}}});
+ assert.equal(lib.databaseUrl({VERCEL_ENV:'preview',DATABASE_URL:'preview-db'}),'preview-db');
+ assert.throws(()=>lib.databaseUrl({VERCEL_ENV:'production',DATABASE_URL:'preview-db'}));
+ assert.throws(()=>lib.databaseUrl({VERCEL_ENV:'production',COMPASS_PRODUCTION_DATA_VERIFIED:'true',DATABASE_URL:'preview-db'}));
+ assert.throws(()=>lib.databaseUrl({VERCEL_ENV:'production',COMPASS_PRODUCTION_DATA_VERIFIED:'true',DATABASE_URL:'same',COMPASS_DATABASE_URL:'same'}));
+ assert.equal(lib.databaseUrl({VERCEL_ENV:'production',COMPASS_PRODUCTION_DATA_VERIFIED:'true',COMPASS_DATABASE_URL:'isolated'}),'isolated');
+ let writes=0,account=A,emails=[];
+ const sql=async(strings,...values)=>{writes++;assert.equal(values[1],A.id);const data=JSON.parse(values[0]);assert.equal(data.__assessmentId,A.id);assert.equal(data.__paid,true);assert.ok(!data.__step5.research);return [{id:A.id}]};
+ const libMock={getSql:()=>sql,json:response,parseBody:async req=>req.body,normalizeEmail:v=>String(v||'').trim().toLowerCase()};
+ const auth={authenticate:async()=>account,sameOrigin:()=>true,rateLimit:async()=>true,origin:()=> 'https://compass-preview.vercel.app'};
+ const record={reportId:'saved-a',firstName:'Asha',parentSummary:'TRUSTED_STORED_PARENT',sections:{'COURSES AND COLLEGES':'TRUSTED_STORED_COLLEGE'},sources:[{title:'Official source',url:'https://example.test'}],researchedAt:'2026-12-29T00:00:00Z'};
+ const research={ledger:async()=>({}),state:()=>({studentName:account.name,reports:account.id===A.id?[record]:[]}),paidAccess:()=>true};
+ const save=load('save',{'./_lib':libMock,'./_auth':auth,'./_research':research});
+ async function post(handler,body){const res={};await handler({method:'POST',body,headers:{}},res);return res}
+ assert.equal((await post(save,{assessmentId:B.id,answers:{__studentName:'Asha'}})).status,409);
+ assert.equal(writes,0,'same-name sibling cannot overwrite a different verified account');
+ assert.equal((await post(save,{assessmentId:A.id,answers:{__studentName:'Asha',__assessmentId:B.id,__paid:false,__step5:{research:{fake:true}}}})).status,200);
+ assert.equal(writes,1);
+ const parent=load('parent-summary',{'./_lib':libMock,'./_auth':auth,'./_research':research},{fetch:async(url,opts)=>{assert.equal(url,'https://api.resend.com/emails');emails.push(JSON.parse(opts.body));return {ok:true}}});
+ assert.equal((await post(parent,{assessmentId:B.id,reportId:record.reportId,parentEmail:'parent@example.test'})).status,409);
+ assert.equal((await post(parent,{assessmentId:A.id,reportId:'other-report',parentEmail:'parent@example.test'})).status,409);
+ assert.equal((await post(parent,{assessmentId:A.id,reportId:record.reportId,parentEmail:'parent@example.test',parentSummary:'FORGED_REPORT',reportStudentName:'FORGED_NAME',sources:[],studentEmail:'forged@example.test'})).status,200);
+ assert.equal(emails.length,1);
+ assert.match(emails[0].html,/TRUSTED.STORED.PARENT/);assert.match(emails[0].html,/TRUSTED.STORED.COLLEGE/);assert.doesNotMatch(emails[0].html,/FORGED/);
+ assert.deepEqual(emails[0].reply_to,[A.email]);assert.deepEqual(emails[0].to,['parent@example.test']);
+ account=B;
+ assert.equal((await post(parent,{assessmentId:B.id,reportId:record.reportId,parentEmail:'parent@example.test'})).status,409);
+ assert.equal(emails.length,1);
+ account=null;assert.equal((await post(save,{assessmentId:A.id,answers:{__studentName:'Asha'}})).status,401);
+ const app=fs.readFileSync('compass/app.js','utf8');
+ const accountCode=app.slice(app.indexOf('function applyCompassAccount('),app.indexOf('async function continueAfterReflection'));
+ const storage=new Map([['paid','true']]);
+ const ctx={normalizeCompassName:x=>x,compassFirstName:()=> 'Asha',state:{answers:{__assessmentId:A.id}},localStorage:{setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},PAYMENT_KEY:'paid',compassAccountStudent:'Asha',compassAccountId:A.id};
+ vm.runInNewContext(accountCode,ctx);
+ assert.equal(ctx.applyCompassAccount({assessmentId:B.id,name:'Asha',data:{__paid:true},email:B.email}),false);
+ assert.equal(storage.has('paid'),false);assert.equal(ctx.compassAccountId,'');
+ assert.equal(ctx.applyCompassAccount({assessmentId:A.id,name:'Asha',data:{__paid:true},email:A.email}),true);
+ assert.equal(storage.get('paid'),'true');
+ const authSource=fs.readFileSync('api/compass/_auth.js','utf8');
+ assert.match(authSource,/a\.scope<>'production' OR \(s\.privacy_consent_version='compass-adult-pilot-v1'/);
+ const complete=fs.readFileSync('api/compass/_research.js','utf8').split('async function complete')[1];
+ assert.match(complete,/lease_until>now\(\)/);assert.match(complete,/grant_kind='purchase'/);assert.match(complete,/grant_kind='test_purchase'/);
+ console.log('PASS: production database fail-closed, exact assessment binding, same-name account isolation, trusted parent sharing, refund/expired-lease completion fence');
+})().catch(e=>{console.error(e);process.exitCode=1});

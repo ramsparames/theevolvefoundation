@@ -23,10 +23,12 @@ assert.equal(modules.research.state({...row,grant_kind:'test_purchase'}).remaini
 assert.equal(modules.research.state({...row,grant_kind:'test_purchase',reports:[{}]}).remaining,1);
 assert.equal(modules.research.state({...row,grant_kind:'test_purchase',expires_at:'2000-01-01'}).remaining,0);
 assert.equal(load('_research',{VERCEL_ENV:'production'}).state({...row,grant_kind:'test_purchase'}).remaining,0);
-const live={VERCEL_ENV:'production',RAZORPAY_KEY_ID:'rzp_live_abc',RAZORPAY_KEY_SECRET:'secret',RAZORPAY_WEBHOOK_SECRET:'other',COMPASS_PRODUCTION_DATA_VERIFIED:'true',COMPASS_LIVE_PAYMENTS_ENABLED:'true',COMPASS_PRIVACY_APPROVED:'true',COMPASS_PUBLIC_APP_ENABLED:'true'};
+const live={VERCEL_ENV:'production',COMPASS_DATABASE_URL:'postgres://isolated-test-db',RAZORPAY_KEY_ID:'rzp_live_abc',RAZORPAY_KEY_SECRET:'secret',RAZORPAY_WEBHOOK_SECRET:'other',COMPASS_PRODUCTION_DATA_VERIFIED:'true',COMPASS_LIVE_PAYMENTS_ENABLED:'true',COMPASS_PRIVACY_APPROVED:'true',COMPASS_PUBLIC_APP_ENABLED:'true'};
 assert.equal(p.paymentConfig(live).mode,'live');
 for(const flag of ['COMPASS_PRODUCTION_DATA_VERIFIED','COMPASS_LIVE_PAYMENTS_ENABLED','COMPASS_PRIVACY_APPROVED','COMPASS_PUBLIC_APP_ENABLED'])assert.equal(p.paymentConfig({...live,[flag]:'false'}),null);
 assert.equal(p.paymentConfig({...live,RAZORPAY_KEY_ID:'rzp_test_abc'}),null);
+assert.equal(p.paymentConfig({...live,COMPASS_DATABASE_URL:''}),null);
+assert.equal(p.paymentConfig({...live,DATABASE_URL:live.COMPASS_DATABASE_URL}),null);
 assert.equal(p.paymentConfig({...live,RAZORPAY_WEBHOOK_SECRET:'secret'}),null);
 assert.equal(p.providerConfig({...live,COMPASS_LIVE_PAYMENTS_ENABLED:'false'}).mode,'live');
 assert.equal(p.paymentConfig({...live,VERCEL_ENV:'preview'}),null);

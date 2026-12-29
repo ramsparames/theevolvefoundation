@@ -6,7 +6,7 @@ const ids=new Map();
 function element(id){if(!ids.has(id))ids.set(id,{classList:{add(){}},addEventListener(){},hidden:false,textContent:""});return ids.get(id);}
 function boot(search,reload=false,savedName=""){
  let calls=[];
- const ctx={document:{getElementById:element},window:{location:{search}},performance:{getEntriesByType:()=>[{type:reload?"reload":"navigate"}]},URLSearchParams,state:{answers:savedName?{__studentName:savedName}:{},step:"loading"},compassCurrentReport:()=>null,compassHistoryPanel:()=>calls.push("welcome-history"),restoreCompassAccount:()=>calls.push("verified-restore"),resumeFromSavedCompass:()=>calls.push("local-resume"),resumeCompassReport:()=>calls.push("local-resume"),show:name=>calls.push(name),localStorage:{removeItem(){}},PAYMENT_KEY:"paid"};
+ const ctx={document:{getElementById:element},window:{location:{search}},performance:{getEntriesByType:()=>[{type:reload?"reload":"navigate"}]},URLSearchParams,state:{answers:savedName?{__studentName:savedName,__assessmentId:"account-test"}:{},step:"loading"},compassCurrentReport:()=>null,compassHistoryPanel:()=>calls.push("welcome-history"),restoreCompassAccount:()=>calls.push("verified-restore"),resumeFromSavedCompass:()=>calls.push("local-resume"),resumeCompassReport:()=>calls.push("local-resume"),show:name=>calls.push(name),localStorage:{removeItem(){}},PAYMENT_KEY:"paid"};
  vm.runInNewContext(script+"\ninit();",ctx);
  return calls;
 }
@@ -31,6 +31,7 @@ function fixture({reports=[completed],jobStatus="completed",status=200,paid=true
  const opened=[],requests=[];
  const storage=new Map();
  const ctx={
+  AbortSignal,
   state:{answers:{__studentName:"Nikhil",__compass_view:"step5",__step5:{reviewed:true,...(reassessment?{reassessmentDraft:true,reassessmentBaseId:completed.reportId}:{}),...(cached?{research:completed}:{})}},index:0},
   step5State:{},compassAccountRunning:false,QUESTIONS:[{}],
   PAYMENT_KEY:"paid",VIEW_KEY:"view",STEP5_KEY:"step5",
@@ -52,8 +53,9 @@ function fixture({reports=[completed],jobStatus="completed",status=200,paid=true
  const done=fixture();await done.run();
  assert.deepEqual(done.opened,[{view:"step5",report:completed.reportId,running:false}]);
  assert.equal(done.requests.length,1);assert.equal(done.requests[0].options.cache,"no-store");
- const cached=fixture({cached:true});await cached.run();assert.equal(cached.requests.length,0);assert.equal(cached.opened[0].report,completed.reportId);
+ const cached=fixture({cached:true});await cached.run();assert.equal(cached.requests.length,1);assert.equal(cached.opened[0].report,completed.reportId);
  const pending=fixture({reports:[],jobStatus:"running"});await pending.run();assert.deepEqual(pending.opened,[{view:"step5",report:null,running:true}]);
+ const forged=fixture({cached:true,reports:[]});await forged.run();assert.equal(forged.opened[0].report,null);
  const reassessment=fixture({reassessment:true});await reassessment.run();assert.equal(reassessment.opened[0].report,null);
  const refunded=fixture({paid:false});await refunded.run();assert.equal(refunded.opened[0].report,completed.reportId);
  const fail=fixture({status:503});await assert.rejects(fail.run(),/Could not check your saved report/);assert.equal(fail.opened.length,0);
