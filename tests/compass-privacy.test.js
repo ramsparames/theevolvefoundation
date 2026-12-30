@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const moduleMock={exports:{}};
+vm.runInNewContext(fs.readFileSync('api/compass/recommend.js','utf8'),{module:moduleMock,require:n=>n==='node:crypto'?require(n):{},process:{env:{}},console,Buffer});
+const test=JSON.stringify({note:"Sasha sent sasha@example.test, 9876543210 and 1234 5678 9012; likes engineering.",other:"Chennai"});
+const clean=moduleMock.exports.researchInput(test,"Sasha");
+assert.match(clean,/COMPASS_FIRST_NAME/);assert.doesNotMatch(clean,/sasha@example.test|9876543210|1234 5678 9012/);assert.match(clean,/engineering/);assert.match(clean,/Chennai/);
+const app=fs.readFileSync('compass/app.html','utf8'),js=fs.readFileSync('compass/app.js','utf8');
+assert.match(app,/compassAdultConsent/);assert.match(js,/privacyConsentVersion:"compass-adult-pilot-v1"/);
+assert.match(js,/online save did not complete/);assert.match(js,/compassSaveStatus/);
+const config=JSON.parse(fs.readFileSync('vercel.json','utf8'));
+for(const route of ['compass-details.html','compass-question.html','compass-reflection.html','compass-result.html','student-compass.html'])assert.ok(config.redirects.some(r=>r.source==='/'+route&&r.destination==='/compass.html'));
+console.log('PASS: common identifier redaction, pilot consent, save status and legacy redirects');

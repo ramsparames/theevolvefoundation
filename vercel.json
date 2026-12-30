@@ -4,6 +4,91 @@
       "source": "/Ignite_College_Brief.pdf",
       "destination": "/ignite.html",
       "permanent": false
+    },
+    {
+      "source": "/compass-details.html",
+      "destination": "/compass.html",
+      "permanent": false
+    },
+    {
+      "source": "/compass-question.html",
+      "destination": "/compass.html",
+      "permanent": false
+    },
+    {
+      "source": "/compass-reflection.html",
+      "destination": "/compass.html",
+      "permanent": false
+    },
+    {
+      "source": "/compass-result.html",
+      "destination": "/compass.html",
+      "permanent": false
+    },
+    {
+      "source": "/student-compass.html",
+      "destination": "/compass.html",
+      "permanent": false
+    }
+  ],
+  "functions": {
+    "api/compass/recommend.js": {
+      "maxDuration": 210
+    },
+    "api/compass/report-delivery.js": {
+      "maxDuration": 45
+    }
+  },
+  "headers": [
+    {
+      "source": "/compass/continue.html",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
+      ]
+    },
+    {
+      "source": "/compass/app.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
+      ]
     }
   ]
 }

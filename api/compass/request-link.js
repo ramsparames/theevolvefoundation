@@ -1,34 +1,17 @@
-const crypto = require('node:crypto');
-const {getSql,json,parseBody,normalizeEmail,token,hash,cookie}=require("./_lib");
-
+const {getSql,json,parseBody,normalizeEmail}=require("./_lib");
+const {sameOrigin,rateLimit,sendLinks,scope}=require("./_auth");
 module.exports=async(req,res)=>{
-  if(req.method!=="POST") return json(res,405,{ok:false,message:"Method not allowed."});
+  if(req.method!=="POST")return json(res,405,{ok:false,message:"Method not allowed."});
+  if(!sameOrigin(req))return json(res,403,{ok:false,message:"Invalid request."});
   try{
-    const body=await parseBody(req);
-    const email=normalizeEmail(body.email);
-    const name=String(body.name||"").trim().slice(0,120);
-    const answers=body.answers;
-    const index=Math.max(0,Number(body.index)||0);
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res,400,{ok:false,message:"Please enter a valid email address."});
-    if(!answers||typeof answers!=="object") return json(res,400,{ok:false,message:"Your Compass answers are missing."});
+    const body=await parseBody(req),email=normalizeEmail(body.email);
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return json(res,400,{ok:false,message:"Please enter a valid email address."});
     const sql=getSql();
-    const sessionId=crypto.randomUUID();
-    const rawToken=token();
-    const tokenHash=hash(rawToken);
-    const expires=new Date(Date.now()+30*60*1000);
-    await sql`INSERT INTO compass_sessions (id,email,name,data,status,magic_token_hash,magic_expires_at,created_at,updated_at)
-      VALUES (${sessionId},${email},${name||null},${JSON.stringify({...answers,__compass_index:index})}::jsonb,'in_progress',${tokenHash},${expires},NOW(),NOW())`;
-    const origin=process.env.APP_ORIGIN || `https://${req.headers.host}`;
-    const link=`${origin}/compass/continue.html?token=${encodeURIComponent(rawToken)}`;
-    if(!process.env.RESEND_API_KEY) return json(res,500,{ok:false,message:"Email delivery is not configured yet."});
-    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":`Bearer ${process.env.RESEND_API_KEY}`,"Content-Type":"application/json"},body:JSON.stringify({
-      from:process.env.MAIL_FROM||"The Evolve Foundation <enquire@theevolvefoundation.com>",
-      to:[email],
-      subject:"Continue your Compass",
-      html:`<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;padding:32px;color:#17201d"><p style="letter-spacing:.14em;font-size:11px">THE EVOLVE FOUNDATION · COMPASS</p><h1 style="font-family:Georgia,serif;font-size:34px;font-weight:500">Continue your Compass</h1><p style="font-size:16px;line-height:1.6;color:#56625c">Your progress is saved. Use the secure link below to continue your Compass.</p><p style="margin:28px 0"><a href="${link}" style="display:inline-block;background:#17201d;color:#fff;text-decoration:none;padding:14px 20px">Continue Compass →</a></p><p style="font-size:12px;color:#7a847f">This link expires in 30 minutes.</p></div>`
-    })});
-    if(!response.ok) return json(res,502,{ok:false,message:"We saved your Compass, but could not send the email. Please try again."});
-    res.setHeader("Set-Cookie",cookie("compass_session",sessionId,60*60*24*30));
+    if(!await rateLimit(sql,req,"recover",email,6,40))return json(res,429,{ok:false,message:"Too many requests. Please try again later."});
+    const sessions=await sql`SELECT id,name,created_at FROM compass_sessions WHERE lower(email)=${email} AND (assessment_scope=${scope()} OR (assessment_scope IS NULL AND ${scope()==="preview"})) AND (${scope()!=="production"} OR (privacy_consent_version='compass-adult-pilot-v1' AND privacy_consented_at IS NOT NULL)) ORDER BY updated_at DESC LIMIT 20`;
+    if(!sessions.length)return json(res,200,{ok:true});
+    // Do not disclose whether an address is registered, including delivery errors.
+    try{await sendLinks(sql,req,email,sessions);}catch(e){console.error("Compass recovery delivery unavailable",e.name);}
     return json(res,200,{ok:true});
-  }catch(e){console.error(e);return json(res,500,{ok:false,message:e.message||"Unable to save Compass."});}
+  }catch(e){console.error("Compass recovery failed",e.name);return json(res,500,{ok:false,message:"Unable to send your Compass link. Please try again."});}
 };

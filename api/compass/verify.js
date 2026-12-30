@@ -1,15 +1,19 @@
-const {getSql,json,hash,cookie}=require("./_lib");
+const {getSql,json,parseBody}=require("./_lib");
+const {sameOrigin,consume,authCookie,rateLimit,revoke}=require("./_auth");
+const {ledger,paidAccess}=require("./_research");
 module.exports=async(req,res)=>{
-  if(req.method!=="GET") return json(res,405,{ok:false,message:"Method not allowed."});
+  if(req.method!=="POST")return json(res,405,{ok:false,message:"Open the secure link and choose Continue."});
+  if(!sameOrigin(req))return json(res,403,{ok:false,message:"Invalid request."});
   try{
-    const raw=String(req.query?.token||"");
-    if(!raw) return json(res,400,{ok:false,message:"Missing Compass link."});
+    const body=await parseBody(req),raw=typeof body.token==="string"?body.token:"";
+    if(!/^[A-Za-z0-9_-]{43}$/.test(raw))return json(res,400,{ok:false,message:"Missing or invalid Compass link."});
     const sql=getSql();
-    const rows=await sql`SELECT id,email,name,data FROM compass_sessions WHERE magic_token_hash=${hash(raw)} AND magic_expires_at>NOW() LIMIT 1`;
-    if(!rows.length) return json(res,410,{ok:false,message:"This Compass link has expired or has already been used. Request a new one."});
-    const session=rows[0];
-    await sql`UPDATE compass_sessions SET magic_token_hash=NULL,magic_expires_at=NULL,updated_at=NOW() WHERE id=${session.id}`;
-    res.setHeader("Set-Cookie",cookie("compass_session",session.id,60*60*24*30));
-    return json(res,200,{ok:true,answers:session.data,name:session.name,email:session.email});
-  }catch(e){console.error(e);return json(res,500,{ok:false,message:e.message||"Unable to continue Compass."});}
+    if(!await rateLimit(sql,req,"verify",raw,5,60))return json(res,429,{ok:false,message:"Too many attempts. Please wait."});
+    const verified=await consume(sql,raw);
+    if(!verified)return json(res,410,{ok:false,message:"This Compass link has expired or has been used. Request a new one."});
+    const session=verified.session;
+    await revoke(sql,req);
+    res.setHeader("Set-Cookie",authCookie(verified.bearer));
+    return json(res,200,{ok:true,answers:{...(typeof session.data==="string"?JSON.parse(session.data):session.data),__assessmentId:String(session.id),__paid:paidAccess(await ledger(sql,session))},name:session.name,email:session.email});
+  }catch(e){console.error("Compass verification failed",e.name);return json(res,500,{ok:false,message:"Unable to continue Compass. Please request a new link."});}
 };
